@@ -1,0 +1,20 @@
+# Build
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+*.aab
+
+# Assinatura e segredos — nunca versionar
+*.keystore
+*.jks
+keystore.properties
+.env
+.env.*
+secrets.properties
+
+# IDE / sistema
+.idea/
+*.iml
+.DS_Store
