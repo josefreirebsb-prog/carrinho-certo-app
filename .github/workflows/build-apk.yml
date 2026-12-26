@@ -31,26 +31,37 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Compilar APK (debug, instalável direto)
+      - name: Preparar assinatura estável (segredo)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          pip install --quiet cryptography
+          python3 tools/gerar-chave.py "$RUNNER_TEMP/keystore.p12"
+
+      - name: Compilar APK (assinatura estável, atualiza por cima)
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/keystore.p12
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: carrinho-certo
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle :app:assembleDebug --stacktrace
 
       - name: Renomear APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk carrinho-certo-0.7.1.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk carrinho-certo-0.7.2.apk
 
       - name: Publicar APK como artifact da execução
         uses: actions/upload-artifact@v4
         with:
           name: carrinho-certo-apk
-          path: carrinho-certo-0.7.1.apk
+          path: carrinho-certo-0.7.2.apk
 
-      - name: Publicar/atualizar a Release v0.7.1 com o APK
+      - name: Publicar/atualizar a Release v0.7.2 com o APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.7.1
-          name: Carrinho Certo v0.7.1
+          tag_name: v0.7.2
+          name: Carrinho Certo v0.7.2
           body: |
             APK do Carrinho Certo para testar no Android.
-
-            Baixe o arquivo **carrinho-certo-0.7.1.apk** abaixo, abra no celular
+            Baixe o arquivo **carrinho-certo-0.7.2.apk** abaixo, abra no celular
             e permita instalar de fontes desconhecidas quando o Android perguntar.
-          files: carrinho-certo-0.7.1.apk
+          files: carrinho-certo-0.7.2.apk
