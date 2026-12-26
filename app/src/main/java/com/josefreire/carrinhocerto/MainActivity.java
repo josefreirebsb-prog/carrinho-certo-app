@@ -35,7 +35,7 @@ import java.io.InputStream;
  *  - ocrImage(finalidade) -> window.onOcrText(finalidade, texto) / onBridgeError
  *  - shareText(texto)     -> menu de compartilhamento do Android (WhatsApp, e-mail...)
  *  - openUrl(url)         -> abre no navegador
- *  - appVersion()         -> "0.7.1"
+ *  - appVersion()         -> "0.7.2"
  *
  * Nenhuma chave de API: código de barras e OCR rodam no aparelho (ML Kit /
  * Play Services). Cancelamento e erro sempre voltam para o JS, nunca travam.
@@ -246,7 +246,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String appVersion() {
-            return "0.7.1";
+            return "0.7.2";
         }
     }
 }
