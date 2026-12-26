@@ -95,10 +95,10 @@
 
 <script>
 "use strict";
-/* Carrinho Certo 0.7.0 — app local, offline, dados só no aparelho (localStorage).
+/* Carrinho Certo 0.7.1 — app local, offline, dados só no aparelho (localStorage).
    Sem nenhuma chave de API. OCR e código de barras: ML Kit no aparelho (ponte Android).
    Internet só para: nome do produto (Open Food Facts) e checar atualização (GitHub). */
-var VERSAO = "0.7.0";
+var VERSAO = "0.7.1";
 var CHAVE = "carrinhoCerto.v1";
 var UNIDADES = ["un","g","kg","ml","l"];
 var PAGAMENTOS = ["Dinheiro","Pix","Crédito","Débito","Cartão Flash"];
@@ -247,7 +247,7 @@ function renderCarrinho(){
         'onchange="S.atual.orcamento=this.value;salvar();render()">' +
       '<div class="suave" style="margin-top:6px">' + hoje() + '</div>' +
     '</div>' + alerta +
-    '<button class="primario" onclick="escanear()">📷 Escanear código de barras</button>' +
+    '<button class="primario" onclick="escanearOuDigitar()">📷 Escanear ou digitar código de barras</button>' +
     '<div class="linha" style="margin-top:8px">' +
       '<button class="claro" onclick="abrirProduto({})">🔍 Buscar / adicionar</button>' +
       '<button class="claro" onclick="abrirProduto({unidade:\'kg\'})">⚖️ Peso</button>' +
@@ -276,11 +276,47 @@ function cancelarCompra(){
 function escanear(){
   var p = ponte();
   if(p && p.scanBarcode){ p.scanBarcode(); return; }
-  var codigo = prompt("Digite o código de barras do produto:");
-  if(codigo) window.onBarcode(codigo.trim());
+  abrirDigitarCodigo();
+}
+function escanearOuDigitar(){
+  abrirFolha(tituloFolha("Escanear ou digitar código de barras") +
+    '<div class="opcoes">' +
+    '<button onclick="fecharFolha();escanear()">📷 Escanear com a câmera</button>' +
+    '<button onclick="abrirDigitarCodigo()">⌨️ Digitar o código de barras</button>' +
+    '</div>' +
+    '<button class="claro" style="width:100%" onclick="fecharFolha()">Voltar</button>');
+}
+function abrirDigitarCodigo(){
+  abrirFolha(tituloFolha("Digitar código de barras") +
+    '<label>Código de barras (só números)</label>' +
+    '<input id="codigoDigitado" data-foco inputmode="numeric" placeholder="Ex.: 7891000100103" ' +
+      'onkeydown="if(event.key===\'Enter\')confirmarCodigoDigitado()">' +
+    '<div class="suave" style="margin-top:6px">O código fica embaixo das barrinhas na embalagem. ' +
+    'Se o produto já foi comprado, o nome vem preenchido.</div>' +
+    '<div class="linha" style="margin-top:8px">' +
+    '<button class="claro" onclick="escanearOuDigitar()">Voltar</button>' +
+    '<button class="claro" style="background:var(--verde);color:#fff" ' +
+      'onclick="confirmarCodigoDigitado()">Buscar produto</button></div>');
+}
+function confirmarCodigoDigitado(){
+  var codigo = ($("codigoDigitado").value || "").replace(/\D/g, "");
+  if(codigo.length < 6){ brinde("Digite o código completo, só números."); return; }
+  fecharFolha();
+  window.onBarcode(codigo);
 }
 window.onBridgeError = function(msg){ brinde(msg); };
 window.onBarcode = function(codigo){
+  if(window._scanParaProduto && prod){
+    window._scanParaProduto = false;
+    prod.codigo = codigo;
+    var conhecidoP = S.produtos[codigo];
+    if(conhecidoP && conhecidoP.nome && !prod.nome) prod.nome = conhecidoP.nome;
+    desenharProduto();
+    if(!prod.nome) buscarNomeProduto(codigo).then(function(nome){
+      if(nome && prod && !prod.nome){ prod.nome = nome; desenharProduto(); }
+    });
+    return;
+  }
   var conhecido = S.produtos[codigo];
   if(conhecido && conhecido.nome){
     abrirProduto({codigo:codigo, nome:conhecido.nome, unidade:conhecido.unidade || "un"});
@@ -325,7 +361,10 @@ function desenharProduto(){
     '<input id="pNome" data-foco value="' + esc(prod.nome) + '" placeholder="Nome do produto" ' +
       'oninput="prod.nome=this.value;desenharSugestoes()">' +
     '<div id="sugestoes"></div>' +
-    (prod.codigo ? '<div class="suave">Código de barras: ' + esc(prod.codigo) + '</div>' : '') +
+    '<label>Código de barras (opcional)</label>' +
+    '<div class="linha"><input id="pCodigo" inputmode="numeric" style="flex:1" value="' + esc(prod.codigo) +
+      '" placeholder="Digite ou escaneie o código" oninput="prod.codigo=this.value.replace(/\\D/g,\'\')">' +
+    '<button class="claro" style="flex:0 0 auto" onclick="escanearParaProduto()">📷 Escanear</button></div>' +
     '<label>Unidade de medida</label><div class="chips">' + chips + '</div>' +
     '<label id="rotPreco">' + rotuloPrecoUnit(prod.unidade) + '</label>' +
     '<div class="linha"><input id="pPreco" inputmode="decimal" style="flex:1" value="' + esc(prod.precoUnit) +
@@ -348,6 +387,11 @@ function desenharProduto(){
     '</div>' +
     '<div class="suave" style="margin-top:6px">Comparar usa os preços que você já pagou em outros mercados, do seu histórico.</div>');
   atualizarConta();
+}
+function escanearParaProduto(){
+  var p = ponte();
+  if(p && p.scanBarcode){ window._scanParaProduto = true; p.scanBarcode(); return; }
+  brinde("Escaneamento só no app Android. Digite o código no campo.");
 }
 function trocarUnidade(u){
   /* conversão kg↔g e l↔ml mantendo o valor */
