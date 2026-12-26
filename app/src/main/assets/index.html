@@ -2,19 +2,25 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="light">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Carrinho Certo</title>
 <style>
-  :root{--verde:#1b8a3c;--verde-esc:#146c2f;--fundo:#f4f6f4;--cartao:#fff;--texto:#1c2420;
+  :root{color-scheme:light;--verde:#1b8a3c;--verde-esc:#146c2f;--fundo:#fbfdfb;--cartao:#fff;--texto:#1c2420;
     --suave:#5c6a61;--borda:#dfe6df;--vermelho:#c62828;--amarelo:#fff3cd;--raio:12px}
+  body.escuro{--fundo:#121714;--cartao:#1c2420;--texto:#eef4ee;--suave:#a7b5ab;--borda:#33413a}
+  body.escuro input,body.escuro select,body.escuro textarea{background:#121714}
+  body.escuro .claro,body.escuro .fechar,body.escuro .opcoes button,body.escuro .selo-unidade{background:#26302a}
+  body.escuro #barraTotal,body.escuro nav,body.escuro #folha{background:#1c2420}
+  body.escuro .chip{background:#1c2420}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html{font-size:16px}
   body{margin:0;font-family:system-ui,Roboto,Arial,sans-serif;background:var(--fundo);color:var(--texto);
     padding-bottom:118px}
   /* Cabeçalho BEM pequeno, para não atrapalhar com o teclado aberto */
-  header{background:var(--verde);color:#fff;padding:6px 12px;display:flex;align-items:center;gap:8px}
-  header h1{font-size:.95rem;margin:0;font-weight:700;flex:1}
-  header .versao{font-size:.7rem;opacity:.85}
+  header{background:var(--verde);color:#fff;padding:2px 10px;min-height:24px;display:flex;align-items:center;gap:8px}
+  header h1{font-size:.8rem;margin:0;font-weight:700;flex:1}
+  header .versao{font-size:.62rem;opacity:.85}
   main{padding:10px;max-width:640px;margin:0 auto}
   .cartao{background:var(--cartao);border:1px solid var(--borda);border-radius:var(--raio);
     padding:10px;margin-bottom:10px}
@@ -107,7 +113,7 @@ var ABAS = [
 function estadoPadrao(){
   return { produtos:{}, compras:[], lista:[],
     atual:{loja:"", orcamento:"", itens:[]},
-    ajustes:{escalaTexto:100} };
+    ajustes:{escalaTexto:100, tema:"claro"} };
 }
 var S;
 try { S = JSON.parse(localStorage.getItem(CHAVE)) || estadoPadrao(); }
@@ -194,7 +200,7 @@ function aplicarEscala(){
   document.documentElement.style.fontSize = (16 * (S.ajustes.escalaTexto||100) / 100) + "px";
 }
 function render(){
-  aplicarEscala();
+  aplicarEscala(); aplicarTema();
   $("versaoTopo").textContent = "v" + VERSAO;
   $("rodape").innerHTML = ABAS.map(function(a){
     return '<button class="' + (aba===a.id?"ativo":"") + '" onclick="irAba(\'' + a.id + '\')">' +
@@ -317,7 +323,8 @@ function desenharProduto(){
   abrirFolha(tituloFolha("Adicionar ao carrinho") +
     '<label>Produto</label>' +
     '<input id="pNome" data-foco value="' + esc(prod.nome) + '" placeholder="Nome do produto" ' +
-      'oninput="prod.nome=this.value">' +
+      'oninput="prod.nome=this.value;desenharSugestoes()">' +
+    '<div id="sugestoes"></div>' +
     (prod.codigo ? '<div class="suave">Código de barras: ' + esc(prod.codigo) + '</div>' : '') +
     '<label>Unidade de medida</label><div class="chips">' + chips + '</div>' +
     '<label id="rotPreco">' + rotuloPrecoUnit(prod.unidade) + '</label>' +
@@ -378,6 +385,7 @@ function adicionarItem(escanearProximo){
   if(it.qtd <= 0){ brinde("Informe " + rotuloQtd(it.unidade).toLowerCase() + " em " + it.unidade + "."); return; }
   it.id = uid(); it.codigo = prod.codigo || "";
   S.atual.itens.push(it);
+  if(prod.listaId) S.lista.forEach(function(i){ if(i.id === prod.listaId) i.feito = true; });
   if(it.codigo) S.produtos[it.codigo] = {nome: it.nome, unidade: it.unidade};
   salvar(); fecharFolha(); render();
   brinde(it.nome + " no carrinho: " + moeda(totalItem(it)));
@@ -455,17 +463,104 @@ function mostrarComparar(){
     }).join("") + '</div>';
 }
 
+
+/* ---------- pesquisa tipo Keep (lista + produtos) ---------- */
+var buscaLista = "";
+function normalizar(t){
+  return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+}
+function sugestoesProduto(termo){
+  var t = normalizar(termo).trim();
+  if(t.length < 2) return [];
+  var vistos = {}, out = [];
+  S.lista.forEach(function(i){
+    if(normalizar(i.nome).indexOf(t) >= 0 && !vistos[normalizar(i.nome)]){
+      vistos[normalizar(i.nome)] = 1;
+      out.push({nome:i.nome, qtdTxt:i.qtdTxt||"", listaId:i.id, feito:!!i.feito, origem:"lista"});
+    }
+  });
+  Object.keys(S.produtos||{}).forEach(function(cod){
+    var pr = S.produtos[cod];
+    if(pr && normalizar(pr.nome).indexOf(t) >= 0 && !vistos[normalizar(pr.nome)]){
+      vistos[normalizar(pr.nome)] = 1;
+      out.push({nome:pr.nome, unidade:pr.unidade||"un", codigo:cod, origem:"conhecido"});
+    }
+  });
+  S.compras.forEach(function(c){
+    c.itens.forEach(function(it){
+      if(normalizar(it.nome).indexOf(t) >= 0 && !vistos[normalizar(it.nome)]){
+        vistos[normalizar(it.nome)] = 1;
+        out.push({nome:it.nome, unidade:it.unidade||"un", origem:"histórico"});
+      }
+    });
+  });
+  out.sort(function(a,b){ return (a.feito?1:0)-(b.feito?1:0); });
+  return out.slice(0,8);
+}
+function desenharSugestoes(){
+  var box = $("sugestoes"); if(!box) return;
+  var lista = sugestoesProduto(prod.nome);
+  window._sugestoes = lista;
+  box.innerHTML = lista.length
+    ? '<div class="suave" style="margin:4px 0">Na sua lista / já comprado — toque para selecionar:</div>' +
+      lista.map(function(sg,i){
+        return '<button class="claro" style="width:100%;text-align:left;margin-bottom:6px" ' +
+          'onclick="escolherSugestao(' + i + ')">' +
+          (sg.origem==="lista" ? "📋 " : "🛒 ") + esc(sg.nome) +
+          (sg.qtdTxt ? ' <span class="suave">(' + esc(sg.qtdTxt) + ')</span>' : '') +
+          (sg.feito ? ' <span class="suave">· já marcado na lista</span>' : '') +
+          ' <span class="suave">· ' + sg.origem + '</span></button>';
+      }).join("")
+    : "";
+}
+function escolherSugestao(i){
+  var sg = (window._sugestoes||[])[i]; if(!sg) return;
+  prod.nome = sg.nome;
+  if(sg.codigo) prod.codigo = sg.codigo;
+  if(sg.listaId) prod.listaId = sg.listaId;
+  if(sg.unidade) prod.unidade = sg.unidade;
+  if(sg.qtdTxt){
+    var m = sg.qtdTxt.match(/(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|un)/i);
+    if(m){ prod.qtd = m[1]; prod.unidade = m[2].toLowerCase(); }
+  }
+  desenharProduto();
+  var preco = $("pPreco"); if(preco) preco.focus();
+}
+function comprarItemLista(id){
+  var i = S.lista.filter(function(x){ return x.id === id; })[0];
+  if(!i) return;
+  aba = "carrinho"; render();
+  abrirProduto({nome:i.nome});
+  prod.listaId = i.id;
+  if(i.qtdTxt){
+    var m = i.qtdTxt.match(/(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|un)/i);
+    if(m){ prod.qtd = m[1]; prod.unidade = m[2].toLowerCase(); }
+  }
+  desenharProduto();
+}
+
 /* ---------- aba Lista ---------- */
 function renderLista(){
-  var itens = S.lista.length ? S.lista.map(function(it){
+  var termo = normalizar(buscaLista).trim();
+  var visiveis = termo
+    ? S.lista.filter(function(i){ return normalizar(i.nome).indexOf(termo) >= 0; })
+    : S.lista;
+  var itens = visiveis.length ? visiveis.map(function(it){
     return '<div class="item"><input type="checkbox" style="width:auto" ' + (it.feito?"checked":"") +
       ' onchange="marcarLista(\'' + it.id + '\',this.checked)">' +
       '<div class="nome' + (it.feito?" marcado":"") + '">' + esc(it.nome) +
       (it.qtdTxt ? ' <span class="suave">(' + esc(it.qtdTxt) + ')</span>' : '') + '</div>' +
+      '<button class="claro pequeno" style="flex:0 0 auto" onclick="comprarItemLista(\'' + it.id + '\')">🛒 Comprar</button>' +
       '<button class="excluir" onclick="excluirLista(\'' + it.id + '\')">🗑</button></div>';
-  }).join("") : '<div class="vazio">Lista vazia.<br>Adicione itens ou importe colando um texto.</div>';
+  }).join("") : '<div class="vazio">' + (termo
+      ? 'Nada encontrado para “' + esc(buscaLista) + '” na lista.'
+      : 'Lista vazia.<br>Adicione itens ou importe colando um texto.') + '</div>';
 
   $("conteudo").innerHTML =
+    '<div class="cartao"><input id="buscaLista" placeholder="🔍 Pesquisar na lista" ' +
+      'value="' + esc(buscaLista) + '" oninput="buscaLista=this.value;renderLista();' +
+      'var b=document.getElementById(\'buscaLista\');b.focus();' +
+      'b.setSelectionRange(b.value.length,b.value.length)"></div>' +
     '<div class="cartao"><div class="linha">' +
       '<input id="novoItem" placeholder="Adicionar item à lista" style="flex:1" ' +
         'onkeydown="if(event.key===\'Enter\')adicionarLista()">' +
@@ -491,7 +586,10 @@ function adicionarLista(){
 }
 function marcarLista(id, feito){
   S.lista.forEach(function(i){ if(i.id === id) i.feito = feito; });
-  salvar(); render();
+  salvar();
+  /* desmarcou pesquisando: vai direto para a nova compra, igual ao Keep */
+  if(!feito && buscaLista.trim()){ comprarItemLista(id); return; }
+  render();
 }
 function excluirLista(id){
   S.lista = S.lista.filter(function(i){ return i.id !== id; });
@@ -681,6 +779,15 @@ function fecharCompra(){
     }),
     cupomConferido: divergenciasPendentes !== null
   };
+  compra.itens.forEach(function(it){
+    var existente = S.lista.filter(function(i){
+      return normalizar(i.nome) === normalizar(it.nome); })[0];
+    if(existente) existente.feito = true;
+    else S.lista.push({id:uid(), nome:it.nome,
+      qtdTxt:(it.unidade && it.unidade !== "un" ? String(it.qtd).replace(".",",") + " " + it.unidade : ""),
+      feito:true});
+  });
+  ordenarLista();
   S.compras.unshift(compra);
   S.atual = {loja:"", orcamento:"", itens:[]};
   divergenciasPendentes = null;
@@ -695,7 +802,12 @@ function renderHistorico(){
       'Nenhuma compra ainda.<br>Finalize uma compra no carrinho e ela aparece aqui.</div></div>';
     return;
   }
-  $("conteudo").innerHTML = S.compras.map(function(c){
+  $("conteudo").innerHTML =
+    '<div class="cartao"><div class="linha"><div style="flex:1"><b>Money Manager Ex</b>' +
+    '<div class="suave">Exporta as compras para importar no MMEX (QIF ou CSV). ' +
+    'Não mexe no banco de dados dele.</div></div>' +
+    '<button class="claro pequeno" onclick="exportarMMEX()">Exportar tudo</button></div></div>' +
+    S.compras.map(function(c){
     var div = (c.divergencias || []).length;
     return '<div class="cartao"><div class="linha"><div style="flex:1"><b>' + esc(c.loja) + '</b>' +
       '<div class="suave">' + esc(c.data) + ' · ' + c.itens.length + ' itens · ' + esc(c.pagamento) +
@@ -712,7 +824,9 @@ function renderHistorico(){
           return esc(d.nome) + ': carrinho ' + moeda(d.precoCarrinho) + ' × cupom ' +
             moeda(d.precoCupom) + ' (' + (d.origem === "etiqueta" ? "etiqueta × caixa" : "digitado") + ')';
         }).join("<br>") + '</div>' : '') +
-      '<button class="claro pequeno" style="margin-top:8px" onclick="compartilharCompra(\'' + c.id + '\')">↗ Compartilhar compra</button>' +
+      '<div class="linha" style="gap:8px;margin-top:8px">' +
+      '<button class="claro pequeno" onclick="compartilharCompra(\'' + c.id + '\')">↗ Compartilhar</button>' +
+      '<button class="claro pequeno" onclick="exportarMMEX(\'' + c.id + '\')">Money Manager Ex</button></div>' +
       '</div>';
   }).join("");
 }
@@ -722,6 +836,50 @@ function compartilharCompra(id){
   compartilharTexto("Compra no " + c.loja + " (" + c.data + ") — Carrinho Certo\n" +
     c.itens.map(function(it){ return "• " + it.nome + " — " + moeda(totalItem(it)); }).join("\n") +
     "\nTotal: " + moeda(c.total) + " (" + c.pagamento + ")");
+}
+
+
+/* ---------- exportar para o Money Manager Ex (QIF/CSV) ---------- */
+function comprasParaExportar(id){
+  return id ? S.compras.filter(function(x){ return x.id === id; }) : S.compras;
+}
+function qifMMEX(compras){
+  var linhas = ["!Type:Bank"];
+  compras.forEach(function(c){
+    linhas.push("D" + c.data);
+    linhas.push("T-" + Number(c.total || 0).toFixed(2));
+    linhas.push("P" + c.loja);
+    linhas.push("LAlimentação:Mercado");
+    linhas.push("MPagamento: " + c.pagamento + " | " +
+      c.itens.map(function(it){ return it.nome + " " + moeda(totalItem(it)); }).join("; "));
+    linhas.push("^");
+  });
+  return linhas.join("\n");
+}
+function csvMMEX(compras){
+  function campo(v){ return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }
+  var linhas = ["Data;Beneficiário;Categoria;Valor;Observação"];
+  compras.forEach(function(c){
+    linhas.push([c.data, c.loja, "Alimentação:Mercado",
+      "-" + Number(c.total || 0).toFixed(2).replace(".", ","),
+      "Pagamento: " + c.pagamento + " | " +
+        c.itens.map(function(it){ return it.nome + " " + moeda(totalItem(it)); }).join("; ")
+    ].map(campo).join(";"));
+  });
+  return linhas.join("\n");
+}
+function exportarMMEX(id){
+  var compras = comprasParaExportar(id);
+  if(!compras.length){ brinde("Nenhuma compra para exportar."); return; }
+  window._mmexCompras = compras;
+  abrirFolha(tituloFolha("Exportar para o Money Manager Ex") +
+    '<p class="suave">' + compras.length + ' compra(s). Escolha o formato e compartilhe ' +
+    'o arquivo/texto para onde você usa o MMEX. No MMEX: Arquivo → Importar → ' +
+    'arquivos QIF (ou CSV), escolha a conta e a categoria Alimentação:Mercado.</p>' +
+    '<div class="opcoes">' +
+    '<button onclick="fecharFolha();compartilharTexto(qifMMEX(window._mmexCompras))">QIF (recomendado)</button>' +
+    '<button onclick="fecharFolha();compartilharTexto(csvMMEX(window._mmexCompras))">CSV</button>' +
+    '</div>');
 }
 
 /* ---------- aba Preços + estatística de divergência ---------- */
@@ -819,6 +977,13 @@ function renderAjustes(){
       '<input type="range" min="85" max="140" step="5" value="' + escala + '" ' +
         'oninput="definirEscala(Number(this.value))">' +
       '<div class="suave">A escolha fica salva neste aparelho.</div></div>' +
+    '<div class="cartao"><b>Tema</b>' +
+      '<div class="chips" style="margin-top:8px">' +
+      [["claro","Claro (branco)"],["escuro","Escuro"]].map(function(o){
+        return '<button class="chip' + ((S.ajustes.tema||"claro")===o[0]?" sel":"") +
+          '" onclick="definirTema(\'' + o[0] + '\')">' + o[1] + '</button>';
+      }).join("") + '</div>' +
+      '<div class="suave">O padrão é o claro, branco e verde, mesmo se o celular estiver no tema escuro.</div></div>' +
     '<div class="cartao"><b>Atualização do aplicativo</b>' +
       '<div class="suave" style="margin:6px 0">Versão instalada: ' + VERSAO + '</div>' +
       '<button class="primario" onclick="checarAtualizacao()">Verificar atualização</button>' +
@@ -828,6 +993,12 @@ function renderAjustes(){
       '(etiqueta e cupom) é feita no próprio celular, sem nenhuma chave de API. ' +
       'A internet é usada só para buscar o nome do produto pelo código de barras ' +
       '(Open Food Facts) e para verificar atualização no GitHub.</div></div>';
+}
+function aplicarTema(){
+  document.body.classList.toggle("escuro", (S.ajustes.tema || "claro") === "escuro");
+}
+function definirTema(t){
+  S.ajustes.tema = t; salvar(); aplicarTema(); renderAjustes();
 }
 function definirEscala(v){
   S.ajustes.escalaTexto = v; salvar(); aplicarEscala();
