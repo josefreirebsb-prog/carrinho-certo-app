@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carrinho Certo</title>
+<style>
+  :root{--verde:#1b8a3c;--verde-esc:#146c2f;--fundo:#f4f6f4;--cartao:#fff;--texto:#1c2420;
+    --suave:#5c6a61;--borda:#dfe6df;--vermelho:#c62828;--amarelo:#fff3cd;--raio:12px}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{font-size:16px}
+  body{margin:0;font-family:system-ui,Roboto,Arial,sans-serif;background:var(--fundo);color:var(--texto);
+    padding-bottom:118px}
+  /* Cabeçalho BEM pequeno, para não atrapalhar com o teclado aberto */
+  header{background:var(--verde);color:#fff;padding:6px 12px;display:flex;align-items:center;gap:8px}
+  header h1{font-size:.95rem;margin:0;font-weight:700;flex:1}
+  header .versao{font-size:.7rem;opacity:.85}
+  main{padding:10px;max-width:640px;margin:0 auto}
+  .cartao{background:var(--cartao);border:1px solid var(--borda);border-radius:var(--raio);
+    padding:10px;margin-bottom:10px}
+  .linha{display:flex;gap:8px;align-items:center}
+  .linha>*{min-width:0}
+  label{font-size:.78rem;color:var(--suave);display:block;margin:6px 0 2px}
+  input,select,textarea{width:100%;padding:9px;border:1px solid var(--borda);border-radius:9px;
+    font-size:1rem;background:#fff;color:var(--texto)}
+  button{border:0;border-radius:10px;padding:10px 12px;font-size:.92rem;font-weight:600;cursor:pointer}
+  .primario{background:var(--verde);color:#fff;width:100%}
+  .primario:active{background:var(--verde-esc)}
+  .claro{background:#eef4ee;color:var(--texto);flex:1;border:1px solid var(--borda)}
+  .perigo{background:#fdecea;color:var(--vermelho)}
+  .pequeno{padding:6px 9px;font-size:.82rem}
+  .suave{color:var(--suave);font-size:.82rem}
+  .item{display:flex;gap:8px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--borda)}
+  .item:last-child{border-bottom:0}
+  .item .nome{flex:1;font-size:.92rem}
+  .item .det{font-size:.76rem;color:var(--suave)}
+  .item .valor{font-weight:700;font-size:.92rem;white-space:nowrap}
+  .excluir{background:none;color:var(--vermelho);padding:6px;font-size:1rem}
+  .vazio{text-align:center;color:var(--suave);padding:22px 10px;font-size:.9rem}
+  /* Barra de total + rodapé */
+  #barraTotal{position:fixed;left:0;right:0;bottom:56px;background:#fff;border-top:1px solid var(--borda);
+    padding:8px 12px;display:flex;align-items:center;gap:10px;z-index:5}
+  #barraTotal .total{flex:1;font-size:.9rem}
+  #barraTotal .total b{font-size:1.05rem}
+  #barraTotal button{background:var(--verde);color:#fff;padding:10px 18px}
+  nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--borda);
+    display:flex;z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1;background:none;border-radius:0;padding:6px 2px 8px;font-size:.68rem;color:var(--suave);
+    display:flex;flex-direction:column;align-items:center;gap:1px;font-weight:600}
+  nav button .ico{font-size:1.15rem;line-height:1}
+  nav button.ativo{color:var(--verde)}
+  /* Folha (modal) compacta, uma por vez */
+  #veu{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:20}
+  #folha{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;z-index:21;
+    padding:12px;max-height:88vh;overflow-y:auto;display:none}
+  #folha h2{font-size:1rem;margin:0 0 8px;display:flex;align-items:center}
+  #folha h2 span{flex:1}
+  .fechar{background:#eef4ee;border-radius:50%;width:32px;height:32px;padding:0;font-size:1rem}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
+  .chip{border:1px solid var(--borda);background:#fff;border-radius:999px;padding:7px 12px;font-size:.88rem}
+  .chip.sel{background:var(--verde);color:#fff;border-color:var(--verde)}
+  .campo-unidade{display:flex;align-items:stretch}
+  .campo-unidade input{border-radius:9px 0 0 9px}
+  .selo-unidade{display:flex;align-items:center;padding:0 12px;background:#eef4ee;border:1px solid var(--borda);
+    border-left:0;border-radius:0 9px 9px 0;font-weight:700;font-size:.9rem}
+  .conta{background:#eef7ee;border-radius:9px;padding:8px 10px;font-size:.9rem;margin:8px 0}
+  .aviso{background:var(--amarelo);border-radius:9px;padding:8px 10px;font-size:.86rem;margin:8px 0}
+  .erro{background:#fdecea;color:var(--vermelho);border-radius:9px;padding:8px 10px;font-size:.86rem;margin:8px 0}
+  .ok{background:#e6f4e6;border-radius:9px;padding:8px 10px;font-size:.86rem;margin:8px 0}
+  .opcoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+  .opcoes button{background:#eef4ee;border:1px solid var(--borda);padding:11px 8px}
+  .opcoes button.sel{background:var(--verde);color:#fff}
+  table{width:100%;border-collapse:collapse;font-size:.85rem}
+  th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--borda);vertical-align:top}
+  th{color:var(--suave);font-size:.75rem}
+  .marcado{text-decoration:line-through;color:var(--suave)}
+  #brinde{position:fixed;left:12px;right:12px;bottom:126px;background:#263238;color:#fff;border-radius:10px;
+    padding:10px 12px;font-size:.88rem;display:none;z-index:30;text-align:center}
+</style>
+</head>
+<body>
+<header><h1>🛒 Carrinho Certo</h1><span class="versao" id="versaoTopo"></span></header>
+<main id="conteudo"></main>
+<div id="barraTotal" style="display:none"></div>
+<nav id="rodape"></nav>
+<div id="veu"></div>
+<section id="folha" aria-live="polite"></section>
+<div id="brinde"></div>
+
+<script>
+"use strict";
+/* Carrinho Certo 0.7.0 — app local, offline, dados só no aparelho (localStorage).
+   Sem nenhuma chave de API. OCR e código de barras: ML Kit no aparelho (ponte Android).
+   Internet só para: nome do produto (Open Food Facts) e checar atualização (GitHub). */
+var VERSAO = "0.7.0";
+var CHAVE = "carrinhoCerto.v1";
+var UNIDADES = ["un","g","kg","ml","l"];
+var PAGAMENTOS = ["Dinheiro","Pix","Crédito","Débito","Cartão Flash"];
+var ABAS = [
+  {id:"carrinho", rotulo:"Carrinho", ico:"🛒"},
+  {id:"lista",    rotulo:"Lista",    ico:"📝"},
+  {id:"historico",rotulo:"Histórico",ico:"🧾"},
+  {id:"precos",   rotulo:"Preços",   ico:"🏷️"},
+  {id:"ajustes",  rotulo:"Ajustes",  ico:"⚙️"}
+];
+
+function estadoPadrao(){
+  return { produtos:{}, compras:[], lista:[],
+    atual:{loja:"", orcamento:"", itens:[]},
+    ajustes:{escalaTexto:100} };
+}
+var S;
+try { S = JSON.parse(localStorage.getItem(CHAVE)) || estadoPadrao(); }
+catch(e){ S = estadoPadrao(); }
+if(!S.atual) S = estadoPadrao();
+var aba = "carrinho";
+var pagamentoSel = "";
+var divergenciasPendentes = null;
+
+function salvar(){ try{ localStorage.setItem(CHAVE, JSON.stringify(S)); }catch(e){} }
+function $(id){ return document.getElementById(id); }
+function esc(t){ return String(t==null?"":t).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function moeda(v){ return "R$ " + Number(v||0).toFixed(2).replace(".",","); }
+function numero(txt){
+  if(typeof txt === "number") return txt;
+  var t = String(txt||"").trim().replace(/\./g,"").replace(",",".");
+  var n = parseFloat(t); return isNaN(n) ? 0 : n;
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function hoje(){ return new Date().toLocaleDateString("pt-BR"); }
+var brindeTimer = null;
+function brinde(msg){
+  var b = $("brinde"); b.textContent = msg; b.style.display = "block";
+  clearTimeout(brindeTimer);
+  brindeTimer = setTimeout(function(){ b.style.display = "none"; }, 3400);
+}
+function ponte(){ return window.AndroidBridge || null; }
+
+/* ---------- cálculo por unidade ---------- */
+/* precoUnit: preço por un / por kg (unidade g ou kg) / por litro (ml ou l).
+   qtd: quantidade na unidade escolhida (un, g, kg, ml, l). */
+function totalItem(it){
+  var p = Number(it.precoUnit)||0, q = Number(it.qtd)||0;
+  if(it.unidade === "g" || it.unidade === "ml") return p * q / 1000;
+  return p * q;
+}
+function rotuloPrecoUnit(unidade){
+  if(unidade === "kg" || unidade === "g") return "Preço do kg (R$)";
+  if(unidade === "l"  || unidade === "ml") return "Preço do litro (R$)";
+  return "Preço da unidade (R$)";
+}
+function rotuloQtd(unidade){
+  return {un:"Quantidade", g:"Peso", kg:"Peso", ml:"Volume", l:"Volume"}[unidade] || "Quantidade";
+}
+function textoConta(it){
+  var p = moeda(it.precoUnit), q = String(it.qtd).replace(".",",");
+  if(it.unidade === "g")  return p + "/kg × " + q + " g = " + moeda(totalItem(it));
+  if(it.unidade === "ml") return p + "/l × " + q + " ml = " + moeda(totalItem(it));
+  if(it.unidade === "kg") return p + "/kg × " + q + " kg = " + moeda(totalItem(it));
+  if(it.unidade === "l")  return p + "/l × " + q + " l = " + moeda(totalItem(it));
+  return p + " × " + q + " un = " + moeda(totalItem(it));
+}
+function totalCarrinho(){
+  return S.atual.itens.reduce(function(s,it){ return s + totalItem(it); }, 0);
+}
+
+/* ---------- folha (modal compacto, um por vez) ---------- */
+function abrirFolha(html){
+  $("folha").innerHTML = html;
+  $("folha").style.display = "block";
+  $("veu").style.display = "block";
+  var f = $("folha").querySelector("[data-foco]");
+  if(f) setTimeout(function(){ f.focus(); f.scrollIntoView({block:"center"}); }, 60);
+}
+function fecharFolha(){
+  $("folha").style.display = "none";
+  $("veu").style.display = "none";
+  $("folha").innerHTML = "";
+}
+$("veu").addEventListener("click", fecharFolha);
+window.onAndroidBack = function(){
+  if($("folha").style.display === "block"){ fecharFolha(); return true; }
+  if(aba !== "carrinho"){ aba = "carrinho"; render(); return true; }
+  return false;
+};
+function tituloFolha(t){
+  return '<h2><span>' + esc(t) + '</span>' +
+    '<button class="fechar" onclick="fecharFolha()" aria-label="Fechar">✕</button></h2>';
+}
+
+/* ---------- render geral ---------- */
+function aplicarEscala(){
+  document.documentElement.style.fontSize = (16 * (S.ajustes.escalaTexto||100) / 100) + "px";
+}
+function render(){
+  aplicarEscala();
+  $("versaoTopo").textContent = "v" + VERSAO;
+  $("rodape").innerHTML = ABAS.map(function(a){
+    return '<button class="' + (aba===a.id?"ativo":"") + '" onclick="irAba(\'' + a.id + '\')">' +
+      '<span class="ico">' + a.ico + '</span>' + a.rotulo + '</button>';
+  }).join("");
+  var barra = $("barraTotal");
+  if(aba === "carrinho" && S.atual.itens.length){
+    var n = S.atual.itens.length;
+    barra.style.display = "flex";
+    barra.innerHTML = '<div class="total">' + n + (n===1?" item":" itens") +
+      ' no carrinho<br><b>' + moeda(totalCarrinho()) + '</b></div>' +
+      '<button onclick="abrirFinalizar()">Finalizar</button>';
+  } else {
+    barra.style.display = "none";
+  }
+  ({carrinho:renderCarrinho, lista:renderLista, historico:renderHistorico,
+    precos:renderPrecos, ajustes:renderAjustes}[aba])();
+}
+function irAba(id){ aba = id; fecharFolha(); render(); }
+
+/* ---------- aba Carrinho ---------- */
+function renderCarrinho(){
+  var orc = numero(S.atual.orcamento), tot = totalCarrinho(), alerta = "";
+  if(orc > 0 && tot >= orc) alerta = '<div class="erro">⚠️ Orçamento estourado: ' +
+    moeda(tot) + ' de ' + moeda(orc) + '.</div>';
+  else if(orc > 0 && tot >= orc * 0.8) alerta = '<div class="aviso">Você já usou ' +
+    Math.round(tot/orc*100) + '% do orçamento (' + moeda(tot) + ' de ' + moeda(orc) + ').</div>';
+
+  var itens = S.atual.itens.length ? S.atual.itens.map(function(it){
+    return '<div class="item"><div class="nome">' + esc(it.nome) +
+      '<div class="det">' + esc(textoConta(it)) + ' · preço ' +
+      (it.origem === "etiqueta" ? "lido da etiqueta" : "digitado") + '</div></div>' +
+      '<div class="valor">' + moeda(totalItem(it)) + '</div>' +
+      '<button class="excluir" title="Excluir item" onclick="excluirItem(\'' + it.id + '\')">🗑</button></div>';
+  }).join("") : '<div class="vazio">Carrinho vazio.<br>Escaneie o código de barras do produto para começar.</div>';
+
+  $("conteudo").innerHTML =
+    '<div class="cartao">' +
+      '<label>Estabelecimento</label>' +
+      '<input id="loja" value="' + esc(S.atual.loja) + '" placeholder="Ex.: Assaí, Vieira, Pão de Açúcar" ' +
+        'onchange="S.atual.loja=this.value;salvar()">' +
+      '<label>Orçamento (opcional, R$)</label>' +
+      '<input id="orcamento" inputmode="decimal" value="' + esc(S.atual.orcamento) + '" placeholder="Ex.: 300,00" ' +
+        'onchange="S.atual.orcamento=this.value;salvar();render()">' +
+      '<div class="suave" style="margin-top:6px">' + hoje() + '</div>' +
+    '</div>' + alerta +
+    '<button class="primario" onclick="escanear()">📷 Escanear código de barras</button>' +
+    '<div class="linha" style="margin-top:8px">' +
+      '<button class="claro" onclick="abrirProduto({})">🔍 Buscar / adicionar</button>' +
+      '<button class="claro" onclick="abrirProduto({unidade:\'kg\'})">⚖️ Peso</button>' +
+    '</div>' +
+    '<div class="cartao" style="margin-top:10px">' + itens + '</div>' +
+    (S.atual.itens.length
+      ? '<button class="perigo" style="width:100%" onclick="confirmarCancelar()">Cancelar esta compra</button>'
+      : '');
+}
+function excluirItem(id){
+  S.atual.itens = S.atual.itens.filter(function(it){ return it.id !== id; });
+  salvar(); render();
+}
+function confirmarCancelar(){
+  abrirFolha(tituloFolha("Cancelar esta compra?") +
+    '<p class="suave">O carrinho atual será apagado. O histórico não muda.</p>' +
+    '<div class="linha"><button class="claro" onclick="fecharFolha()">Não, voltar</button>' +
+    '<button class="claro perigo" onclick="cancelarCompra()">Sim, cancelar</button></div>');
+}
+function cancelarCompra(){
+  S.atual = {loja:"", orcamento:"", itens:[]};
+  salvar(); fecharFolha(); render(); brinde("Compra cancelada.");
+}
+
+/* ---------- escanear código de barras ---------- */
+function escanear(){
+  var p = ponte();
+  if(p && p.scanBarcode){ p.scanBarcode(); return; }
+  var codigo = prompt("Digite o código de barras do produto:");
+  if(codigo) window.onBarcode(codigo.trim());
+}
+window.onBridgeError = function(msg){ brinde(msg); };
+window.onBarcode = function(codigo){
+  var conhecido = S.produtos[codigo];
+  if(conhecido && conhecido.nome){
+    abrirProduto({codigo:codigo, nome:conhecido.nome, unidade:conhecido.unidade || "un"});
+    return;
+  }
+  brinde("Procurando o nome do produto…");
+  buscarNomeProduto(codigo).then(function(nome){
+    abrirProduto({codigo:codigo, nome:nome || "", unidade:"un"});
+    if(!nome) brinde("Não achei o nome. Digite uma vez que eu guardo.");
+  });
+};
+function buscarNomeProduto(codigo){
+  if(!navigator.onLine) return Promise.resolve("");
+  var url = "https://world.openfoodfacts.org/api/v2/product/" +
+    encodeURIComponent(codigo) + ".json?fields=product_name,product_name_pt,brands";
+  return fetch(url).then(function(r){ return r.json(); }).then(function(d){
+    if(d && d.product){
+      var nome = d.product.product_name_pt || d.product.product_name || "";
+      if(nome && d.product.brands && nome.indexOf(d.product.brands) < 0)
+        nome = nome + " " + d.product.brands.split(",")[0];
+      return nome.trim();
+    }
+    return "";
+  }).catch(function(){ return ""; });
+}
+
+/* ---------- folha do produto (preço, unidade, origem) ---------- */
+var prod = null;
+function abrirProduto(base){
+  prod = { codigo: base.codigo || "", nome: base.nome || "",
+    unidade: base.unidade || "un", precoUnit: "", qtd: base.unidade && base.unidade !== "un" ? "" : "1",
+    origem: "digitado" };
+  desenharProduto();
+}
+function desenharProduto(){
+  var chips = UNIDADES.map(function(u){
+    return '<button class="chip' + (prod.unidade===u?" sel":"") +
+      '" onclick="trocarUnidade(\'' + u + '\')">' + u + '</button>';
+  }).join("");
+  abrirFolha(tituloFolha("Adicionar ao carrinho") +
+    '<label>Produto</label>' +
+    '<input id="pNome" data-foco value="' + esc(prod.nome) + '" placeholder="Nome do produto" ' +
+      'oninput="prod.nome=this.value">' +
+    (prod.codigo ? '<div class="suave">Código de barras: ' + esc(prod.codigo) + '</div>' : '') +
+    '<label>Unidade de medida</label><div class="chips">' + chips + '</div>' +
+    '<label id="rotPreco">' + rotuloPrecoUnit(prod.unidade) + '</label>' +
+    '<div class="linha"><input id="pPreco" inputmode="decimal" style="flex:1" value="' + esc(prod.precoUnit) +
+      '" placeholder="0,00" oninput="prod.precoUnit=this.value;prod.origem=\'digitado\';atualizarConta()">' +
+      '<button class="claro" style="flex:0 0 auto" onclick="fotografarEtiqueta()">📷 Etiqueta</button></div>' +
+    '<div class="suave" id="origemPreco">Origem do preço: ' +
+      (prod.origem === "etiqueta" ? "lido da etiqueta" : "digitado") + '</div>' +
+    '<label>' + rotuloQtd(prod.unidade) + '</label>' +
+    '<div class="campo-unidade"><input id="pQtd" inputmode="decimal" value="' + esc(prod.qtd) +
+      '" placeholder="' + (prod.unidade==="g"?"Ex.: 650":prod.unidade==="ml"?"Ex.: 350":"Ex.: 1") +
+      '" oninput="prod.qtd=this.value;atualizarConta()">' +
+      '<span class="selo-unidade">' + prod.unidade + '</span></div>' +
+    '<div class="conta" id="conta"></div>' +
+    '<div id="compararBox"></div>' +
+    '<button class="primario" onclick="adicionarItem(true)">✓ Adicionar e escanear o próximo</button>' +
+    '<div class="linha" style="margin-top:8px">' +
+      '<button class="claro" onclick="mostrarComparar()">⇄ Comparar</button>' +
+      '<button class="claro" onclick="adicionarItem(false)">Adicionar</button>' +
+      '<button class="claro" onclick="fecharFolha()">Voltar</button>' +
+    '</div>' +
+    '<div class="suave" style="margin-top:6px">Comparar usa os preços que você já pagou em outros mercados, do seu histórico.</div>');
+  atualizarConta();
+}
+function trocarUnidade(u){
+  /* conversão kg↔g e l↔ml mantendo o valor */
+  var q = numero(prod.qtd);
+  if(q > 0){
+    if(prod.unidade === "kg" && u === "g") prod.qtd = String(Math.round(q * 1000));
+    else if(prod.unidade === "g" && u === "kg") prod.qtd = String(q / 1000).replace(".",",");
+    else if(prod.unidade === "l" && u === "ml") prod.qtd = String(Math.round(q * 1000));
+    else if(prod.unidade === "ml" && u === "l") prod.qtd = String(q / 1000).replace(".",",");
+    else if(u === "un" && !prod.qtd) prod.qtd = "1";
+  }
+  prod.unidade = u;
+  desenharProduto();
+}
+function itemAtual(){
+  return { nome: prod.nome.trim(), unidade: prod.unidade,
+    precoUnit: numero(prod.precoUnit), qtd: numero(prod.qtd), origem: prod.origem };
+}
+function atualizarConta(){
+  var it = itemAtual(), box = $("conta");
+  if(!box) return;
+  box.textContent = (it.precoUnit > 0 && it.qtd > 0)
+    ? textoConta(it)
+    : "Informe o preço e " + (prod.unidade==="un" ? "a quantidade" :
+        prod.unidade==="g"||prod.unidade==="kg" ? "o peso em " + prod.unidade :
+        "o volume em " + prod.unidade) + " para ver a conta.";
+  var o = $("origemPreco");
+  if(o) o.textContent = "Origem do preço: " +
+    (prod.origem === "etiqueta" ? "lido da etiqueta" : "digitado");
+}
+function adicionarItem(escanearProximo){
+  var it = itemAtual();
+  if(!it.nome){ brinde("Digite o nome do produto."); return; }
+  if(it.precoUnit <= 0){ brinde("Informe o preço."); return; }
+  if(it.qtd <= 0){ brinde("Informe " + rotuloQtd(it.unidade).toLowerCase() + " em " + it.unidade + "."); return; }
+  it.id = uid(); it.codigo = prod.codigo || "";
+  S.atual.itens.push(it);
+  if(it.codigo) S.produtos[it.codigo] = {nome: it.nome, unidade: it.unidade};
+  salvar(); fecharFolha(); render();
+  brinde(it.nome + " no carrinho: " + moeda(totalItem(it)));
+  if(escanearProximo) setTimeout(escanear, 250);
+}
+
+/* ---------- fotografar etiqueta (OCR no aparelho) ---------- */
+function fotografarEtiqueta(){
+  var p = ponte();
+  if(p && p.ocrImage){ brinde("Fotografe a etiqueta de preço…"); p.ocrImage("etiqueta"); return; }
+  brinde("Foto da etiqueta só no app Android. Digite o preço.");
+}
+function extrairPrecos(texto){
+  var achados = [], re = /(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2}|\d+\.\d{2})/g, m;
+  while((m = re.exec(texto)) !== null){
+    var v = numero(m[1]);
+    if(v > 0 && v < 100000) achados.push(v);
+  }
+  return achados;
+}
+window.onOcrText = function(finalidade, texto){
+  if(finalidade === "etiqueta"){
+    var precos = extrairPrecos(texto);
+    if(!precos.length){ brinde("Não li preço na foto. Digite o preço."); return; }
+    /* preço da etiqueta costuma ser o maior valor em destaque */
+    var preco = Math.max.apply(null, precos);
+    prod.precoUnit = preco.toFixed(2).replace(".",",");
+    prod.origem = "etiqueta";
+    desenharProduto();
+    brinde("Li " + moeda(preco) + " da etiqueta. Confira antes de adicionar.");
+  } else if(finalidade === "cupom"){
+    conferirCupom(texto);
+  }
+};
+
+/* ---------- Comparar (histórico próprio) ---------- */
+function historicoDoProduto(nome, codigo){
+  var porLoja = {};
+  S.compras.forEach(function(c){
+    c.itens.forEach(function(it){
+      var mesmo = (codigo && it.codigo && it.codigo === codigo) ||
+        it.nome.toLowerCase() === String(nome||"").toLowerCase();
+      if(!mesmo) return;
+      var loja = c.loja || "Sem nome";
+      if(!porLoja[loja]) porLoja[loja] = {loja:loja, menor:Infinity, ultimo:0, data:"", vezes:0};
+      var r = porLoja[loja], preco = it.precoUnit;
+      r.vezes++;
+      if(preco < r.menor) r.menor = preco;
+      r.ultimo = preco; r.data = c.data;
+    });
+  });
+  return Object.keys(porLoja).map(function(k){ return porLoja[k]; })
+    .sort(function(a,b){ return a.menor - b.menor; });
+}
+function mostrarComparar(){
+  var box = $("compararBox");
+  var linhas = historicoDoProduto(prod.nome, prod.codigo);
+  var atual = numero(prod.precoUnit);
+  if(!linhas.length){
+    box.innerHTML = '<div class="aviso">Você ainda não comprou este produto em outro mercado. ' +
+      'Depois da primeira compra, a comparação aparece aqui.</div>';
+    return;
+  }
+  box.innerHTML = '<div class="cartao" style="margin:8px 0"><b>Comparar — já pago por você</b>' +
+    linhas.map(function(r){
+      var dif = atual > 0 ? atual - r.menor : 0;
+      var txtDif = atual > 0
+        ? (Math.abs(dif) < 0.005 ? " · mesmo preço daqui"
+          : " · aqui está " + moeda(Math.abs(dif)) + (dif > 0 ? " acima" : " abaixo"))
+        : "";
+      return '<div class="item"><div class="nome">' + esc(r.loja) +
+        (r.loja === S.atual.loja ? ' <span class="suave">(este mercado)</span>' : '') +
+        '<div class="det">menor ' + moeda(r.menor) + ' · último ' + moeda(r.ultimo) +
+        ' em ' + esc(r.data) + ' · ' + r.vezes + (r.vezes===1?" vez":" vezes") + txtDif + '</div></div></div>';
+    }).join("") + '</div>';
+}
+
+/* ---------- aba Lista ---------- */
+function renderLista(){
+  var itens = S.lista.length ? S.lista.map(function(it){
+    return '<div class="item"><input type="checkbox" style="width:auto" ' + (it.feito?"checked":"") +
+      ' onchange="marcarLista(\'' + it.id + '\',this.checked)">' +
+      '<div class="nome' + (it.feito?" marcado":"") + '">' + esc(it.nome) +
+      (it.qtdTxt ? ' <span class="suave">(' + esc(it.qtdTxt) + ')</span>' : '') + '</div>' +
+      '<button class="excluir" onclick="excluirLista(\'' + it.id + '\')">🗑</button></div>';
+  }).join("") : '<div class="vazio">Lista vazia.<br>Adicione itens ou importe colando um texto.</div>';
+
+  $("conteudo").innerHTML =
+    '<div class="cartao"><div class="linha">' +
+      '<input id="novoItem" placeholder="Adicionar item à lista" style="flex:1" ' +
+        'onkeydown="if(event.key===\'Enter\')adicionarLista()">' +
+      '<button class="claro" style="flex:0 0 auto" onclick="adicionarLista()">Adicionar</button></div></div>' +
+    '<div class="linha">' +
+      '<button class="claro" onclick="abrirImportar()">📋 Importar lista (colar texto)</button>' +
+      '<button class="claro" onclick="compartilharLista()">↗ Compartilhar</button></div>' +
+    '<div class="cartao" style="margin-top:10px">' + itens + '</div>' +
+    (S.lista.some(function(i){ return i.feito; })
+      ? '<button class="claro" style="width:100%" onclick="limparMarcados()">Remover itens marcados</button>' : '');
+}
+function ordenarLista(){
+  S.lista.sort(function(a,b){ return a.nome.localeCompare(b.nome, "pt-BR"); });
+}
+function adicionarLista(){
+  var nome = $("novoItem").value.trim();
+  if(!nome) return;
+  if(S.lista.some(function(i){ return i.nome.toLowerCase() === nome.toLowerCase(); })){
+    brinde("Esse item já está na lista."); return;
+  }
+  S.lista.push({id:uid(), nome:nome, qtdTxt:"", feito:false});
+  ordenarLista(); salvar(); render();
+}
+function marcarLista(id, feito){
+  S.lista.forEach(function(i){ if(i.id === id) i.feito = feito; });
+  salvar(); render();
+}
+function excluirLista(id){
+  S.lista = S.lista.filter(function(i){ return i.id !== id; });
+  salvar(); render();
+}
+function limparMarcados(){
+  S.lista = S.lista.filter(function(i){ return !i.feito; });
+  salvar(); render();
+}
+function abrirImportar(){
+  abrirFolha(tituloFolha("Importar lista (colar texto)") +
+    '<p class="suave">Copie a lista de qualquer lugar — Keep, WhatsApp, bloco de notas, e-mail — ' +
+    'e cole aqui, um item por linha. Entra em ordem alfabética, sem duplicar.</p>' +
+    '<textarea id="textoImportar" rows="8" data-foco placeholder="Arroz 5 kg&#10;Banana 2 kg&#10;Leite 1 l&#10;Ovos"></textarea>' +
+    '<div class="linha" style="margin-top:8px"><button class="claro" onclick="fecharFolha()">Voltar</button>' +
+    '<button class="claro" style="background:var(--verde);color:#fff" onclick="importarTexto()">Importar</button></div>');
+}
+function importarTexto(){
+  var linhas = $("textoImportar").value.split(/\n/), adicionados = 0, duplicados = 0;
+  linhas.forEach(function(linha){
+    var t = linha.replace(/^[\s\-•*☐☑✓✔\[\]()]+/, "").trim();
+    if(!t) return;
+    var qtdTxt = "", nome = t, m;
+    if((m = t.match(/^(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|un)\s+(?:de\s+)?(.+)$/i))){
+      qtdTxt = m[1] + " " + m[2].toLowerCase(); nome = m[3].trim();
+    } else if((m = t.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|un)$/i))){
+      nome = m[1].trim(); qtdTxt = m[2] + " " + m[3].toLowerCase();
+    }
+    nome = nome.charAt(0).toUpperCase() + nome.slice(1);
+    if(S.lista.some(function(i){ return i.nome.toLowerCase() === nome.toLowerCase(); })){
+      duplicados++; return;
+    }
+    S.lista.push({id:uid(), nome:nome, qtdTxt:qtdTxt, feito:false});
+    adicionados++;
+  });
+  ordenarLista(); salvar(); fecharFolha(); render();
+  brinde(adicionados + (adicionados===1?" item importado":" itens importados") +
+    (duplicados ? " · " + duplicados + " duplicado(s) ignorado(s)" : "") + ", em ordem alfabética.");
+}
+function textoLista(){
+  return "Lista de compras — Carrinho Certo\n" + S.lista.map(function(i){
+    return (i.feito ? "✓ " : "☐ ") + i.nome + (i.qtdTxt ? " (" + i.qtdTxt + ")" : "");
+  }).join("\n");
+}
+function compartilharTexto(texto){
+  var p = ponte();
+  if(p && p.shareText){ p.shareText(texto); return; }
+  if(navigator.share){ navigator.share({text:texto}).catch(function(){}); return; }
+  if(navigator.clipboard) navigator.clipboard.writeText(texto)
+    .then(function(){ brinde("Texto copiado."); });
+}
+function compartilharLista(){
+  if(!S.lista.length){ brinde("A lista está vazia."); return; }
+  abrirFolha(tituloFolha("Compartilhar lista") +
+    '<div class="opcoes">' +
+    '<button onclick="fecharFolha();abrirUrl(\'https://wa.me/?text=\' + encodeURIComponent(textoLista()))">WhatsApp</button>' +
+    '<button onclick="fecharFolha();abrirUrl(\'mailto:?subject=\' + encodeURIComponent(\'Lista de compras\') + \'&body=\' + encodeURIComponent(textoLista()))">E-mail</button>' +
+    '<button onclick="fecharFolha();compartilharTexto(textoLista())">Outros aplicativos</button>' +
+    '<button onclick="copiarTexto(textoLista())">Copiar texto</button></div>' +
+    '<button class="claro" style="width:100%" onclick="fecharFolha()">Voltar</button>');
+}
+function copiarTexto(texto){
+  fecharFolha();
+  if(navigator.clipboard) navigator.clipboard.writeText(texto)
+    .then(function(){ brinde("Texto copiado."); })
+    .catch(function(){ brinde("Não consegui copiar."); });
+}
+function abrirUrl(url){
+  var p = ponte();
+  if(p && p.openUrl){ p.openUrl(url); return; }
+  window.open(url, "_blank");
+}
+
+/* ---------- finalizar: pagamento -> cupom (opcional) -> fechar ---------- */
+function abrirFinalizar(){
+  if(!S.atual.itens.length){ brinde("O carrinho está vazio."); return; }
+  pagamentoSel = "";
+  divergenciasPendentes = null;
+  desenharPagamento();
+}
+function desenharPagamento(){
+  abrirFolha(tituloFolha("Finalizar compra de " + moeda(totalCarrinho()) + "?") +
+    '<p class="suave">Como você vai pagar?</p><div class="opcoes">' +
+    PAGAMENTOS.map(function(p){
+      return '<button class="' + (pagamentoSel===p?"sel":"") +
+        '" onclick="pagamentoSel=\'' + p + '\';desenharPagamento()">' + p + '</button>';
+    }).join("") + '</div>' +
+    '<button class="primario" ' + (pagamentoSel?"":"disabled style=\"opacity:.45\"") +
+      ' onclick="desenharCupom()">Continuar</button>' +
+    '<button class="claro" style="width:100%;margin-top:8px" onclick="fecharFolha()">Voltar</button>');
+}
+function desenharCupom(){
+  abrirFolha(tituloFolha("Nota fiscal / recibo") +
+    '<p class="suave">Quer fotografar o cupom para conferir os preços? ' +
+    'Se houver divergência, eu mostro se foi digitação ou etiqueta — e o preço do caixa é o correto.</p>' +
+    '<button class="primario" onclick="fotografarCupom()">📷 Fotografar e conferir o cupom</button>' +
+    '<div id="resultadoCupom"></div>' +
+    '<button class="claro" style="width:100%;margin-top:8px" onclick="fecharCompra()">Pular / fechar sem nota</button>' +
+    '<button class="claro" style="width:100%;margin-top:8px" onclick="desenharPagamento()">Voltar ao pagamento</button>');
+}
+function fotografarCupom(){
+  var p = ponte();
+  if(p && p.ocrImage){ brinde("Fotografe o cupom inteiro, com boa luz…"); p.ocrImage("cupom"); return; }
+  brinde("Foto do cupom só no app Android. Você pode fechar sem nota.");
+}
+/* Lê o texto do cupom e compara com o carrinho. Sem inventar: item não
+   localizado no texto entra como "não localizado", não como divergência. */
+function conferirCupom(texto){
+  var linhas = texto.split(/\n/).map(function(l){ return l.trim(); }).filter(Boolean);
+  var totalCupom = 0;
+  linhas.forEach(function(l){
+    if(/total/i.test(l)){
+      var ps = extrairPrecos(l);
+      if(ps.length) totalCupom = ps[ps.length - 1];
+    }
+  });
+  var divergencias = [], naoLocalizados = 0;
+  S.atual.itens.forEach(function(it){
+    var alvo = it.nome.toLowerCase().split(/\s+/).filter(function(w){ return w.length > 2; });
+    var linhaAchada = null, precoCupom = 0;
+    for(var i = 0; i < linhas.length; i++){
+      var l = linhas[i].toLowerCase();
+      var bate = alvo.length && alvo.some(function(w){ return l.indexOf(w) >= 0; });
+      if(bate){
+        var ps = extrairPrecos(linhas[i]);
+        if(ps.length){ linhaAchada = linhas[i]; precoCupom = ps[ps.length - 1]; break; }
+      }
+    }
+    if(!linhaAchada){ naoLocalizados++; return; }
+    var totalIt = totalItem(it);
+    if(Math.abs(precoCupom - totalIt) >= 0.01){
+      divergencias.push({ nome: it.nome, origem: it.origem,
+        precoCarrinho: totalIt, precoCupom: precoCupom,
+        diferenca: precoCupom - totalIt, itemId: it.id });
+    }
+  });
+
+  divergenciasPendentes = divergencias;
+  var tot = totalCarrinho(), html = "";
+  if(!linhas.length || (!totalCupom && naoLocalizados === S.atual.itens.length)){
+    html = '<div class="aviso">Leitura do cupom incerta: não consegui localizar os itens. ' +
+      'Nada foi alterado. Você pode fotografar de novo ou fechar sem conferir.</div>';
+    divergenciasPendentes = null;
+  } else if(!divergencias.length){
+    html = '<div class="ok">✓ Cupom conferido, sem divergência.' +
+      (totalCupom ? ' Total do cupom: ' + moeda(totalCupom) + '.' : '') + '</div>';
+  } else {
+    html = '<div class="erro"><b>' + divergencias.length + ' divergência(s) encontrada(s)</b></div>' +
+      divergencias.map(function(d){
+        return '<div class="item"><div class="nome">' + esc(d.nome) +
+          '<div class="det">carrinho ' + moeda(d.precoCarrinho) + ' × cupom ' + moeda(d.precoCupom) +
+          ' (' + (d.diferenca > 0 ? "+" : "") + moeda(d.diferenca) + ') · ' +
+          (d.origem === "etiqueta"
+            ? "preço lido da etiqueta — caixa cobrou diferente da prateleira"
+            : "preço digitado — digitação errada, vale o caixa") +
+          '</div></div></div>';
+      }).join("") +
+      '<p class="suave">Ao fechar, os preços serão corrigidos pelo cupom (preço do caixa é o correto).</p>';
+  }
+  if(naoLocalizados && divergenciasPendentes)
+    html += '<div class="suave">' + naoLocalizados + ' item(ns) não localizado(s) no texto do cupom — sem alteração neles.</div>';
+  html += '<button class="primario" style="margin-top:8px" onclick="fecharCompra()">' +
+    (divergencias.length ? "Fechar corrigindo pelo cupom" : "Fechar a compra") + '</button>';
+  var box = $("resultadoCupom");
+  if(box) box.innerHTML = html;
+  else { desenharCupom(); $("resultadoCupom").innerHTML = html; }
+}
+function fecharCompra(){
+  var divergencias = divergenciasPendentes || [];
+  /* Preço do caixa é o correto: corrige itens divergentes pelo cupom. */
+  divergencias.forEach(function(d){
+    S.atual.itens.forEach(function(it){
+      if(it.id === d.itemId){
+        var fator = totalItem(it) > 0 ? d.precoCupom / totalItem(it) : 1;
+        it.precoUnit = Math.round(it.precoUnit * fator * 100) / 100;
+        it.corrigidoPeloCupom = true;
+      }
+    });
+  });
+  var compra = {
+    id: uid(), loja: S.atual.loja || "Sem nome", data: hoje(),
+    pagamento: pagamentoSel || "Não informado",
+    itens: S.atual.itens, total: totalCarrinho(),
+    divergencias: divergencias.map(function(d){
+      return {nome:d.nome, origem:d.origem, precoCarrinho:d.precoCarrinho,
+        precoCupom:d.precoCupom, diferenca:d.diferenca};
+    }),
+    cupomConferido: divergenciasPendentes !== null
+  };
+  S.compras.unshift(compra);
+  S.atual = {loja:"", orcamento:"", itens:[]};
+  divergenciasPendentes = null;
+  salvar(); fecharFolha(); aba = "historico"; render();
+  brinde("Compra fechada: " + moeda(compra.total) + " no " + compra.pagamento + ".");
+}
+
+/* ---------- aba Histórico ---------- */
+function renderHistorico(){
+  if(!S.compras.length){
+    $("conteudo").innerHTML = '<div class="cartao"><div class="vazio">' +
+      'Nenhuma compra ainda.<br>Finalize uma compra no carrinho e ela aparece aqui.</div></div>';
+    return;
+  }
+  $("conteudo").innerHTML = S.compras.map(function(c){
+    var div = (c.divergencias || []).length;
+    return '<div class="cartao"><div class="linha"><div style="flex:1"><b>' + esc(c.loja) + '</b>' +
+      '<div class="suave">' + esc(c.data) + ' · ' + c.itens.length + ' itens · ' + esc(c.pagamento) +
+      (c.cupomConferido ? ' · cupom conferido' : '') +
+      (div ? ' · <span style="color:var(--vermelho)">' + div + ' divergência(s)</span>' : '') +
+      '</div></div><b>' + moeda(c.total) + '</b></div>' +
+      c.itens.map(function(it){
+        return '<div class="item"><div class="nome">' + esc(it.nome) +
+          '<div class="det">' + esc(textoConta(it)) +
+          (it.corrigidoPeloCupom ? ' · corrigido pelo cupom' : '') + '</div></div>' +
+          '<div class="valor">' + moeda(totalItem(it)) + '</div></div>';
+      }).join("") +
+      (div ? '<div class="aviso">' + c.divergencias.map(function(d){
+          return esc(d.nome) + ': carrinho ' + moeda(d.precoCarrinho) + ' × cupom ' +
+            moeda(d.precoCupom) + ' (' + (d.origem === "etiqueta" ? "etiqueta × caixa" : "digitado") + ')';
+        }).join("<br>") + '</div>' : '') +
+      '<button class="claro pequeno" style="margin-top:8px" onclick="compartilharCompra(\'' + c.id + '\')">↗ Compartilhar compra</button>' +
+      '</div>';
+  }).join("");
+}
+function compartilharCompra(id){
+  var c = S.compras.filter(function(x){ return x.id === id; })[0];
+  if(!c) return;
+  compartilharTexto("Compra no " + c.loja + " (" + c.data + ") — Carrinho Certo\n" +
+    c.itens.map(function(it){ return "• " + it.nome + " — " + moeda(totalItem(it)); }).join("\n") +
+    "\nTotal: " + moeda(c.total) + " (" + c.pagamento + ")");
+}
+
+/* ---------- aba Preços + estatística de divergência ---------- */
+function renderPrecos(){
+  var porProduto = {};
+  S.compras.forEach(function(c){
+    c.itens.forEach(function(it){
+      var k = it.nome.toLowerCase();
+      if(!porProduto[k]) porProduto[k] = {nome:it.nome, unidade:it.unidade, menor:Infinity, ultimo:0, lojaMenor:"", data:""};
+      var r = porProduto[k];
+      if(it.precoUnit < r.menor){ r.menor = it.precoUnit; r.lojaMenor = c.loja; }
+      r.ultimo = it.precoUnit; r.data = c.data;
+    });
+  });
+  var produtos = Object.keys(porProduto).map(function(k){ return porProduto[k]; })
+    .sort(function(a,b){ return a.nome.localeCompare(b.nome, "pt-BR"); });
+
+  var html = '<div class="cartao"><b>Menor e último preço já pagos</b>' +
+    (produtos.length ? produtos.map(function(r){
+      var sufixo = (r.unidade==="kg"||r.unidade==="g") ? "/kg" :
+                   (r.unidade==="l"||r.unidade==="ml") ? "/l" : "";
+      return '<div class="item"><div class="nome">' + esc(r.nome) +
+        '<div class="det">menor ' + moeda(r.menor) + sufixo + ' no ' + esc(r.lojaMenor) +
+        ' · último ' + moeda(r.ultimo) + sufixo + ' em ' + esc(r.data) + '</div></div></div>';
+    }).join("") : '<div class="vazio">Ainda sem compras. Os preços aparecem aqui depois da primeira compra.</div>') +
+    '</div>';
+
+  /* Estatística gôndola × caixa: só etiqueta penaliza o mercado. */
+  var porLoja = {}, porProdDiv = {}, conferidas = 0;
+  S.compras.forEach(function(c){
+    if(!c.cupomConferido) return;
+    conferidas++;
+    var loja = c.loja || "Sem nome";
+    if(!porLoja[loja]) porLoja[loja] = {loja:loja, compras:0, itens:0, divEtiqueta:0,
+      somaEtiqueta:0, divDigitado:0, somaDigitado:0};
+    var r = porLoja[loja];
+    r.compras++; r.itens += c.itens.length;
+    (c.divergencias || []).forEach(function(d){
+      if(d.origem === "etiqueta"){
+        r.divEtiqueta++; r.somaEtiqueta += d.diferenca;
+        var k = d.nome.toLowerCase() + "|" + loja;
+        if(!porProdDiv[k]) porProdDiv[k] = {nome:d.nome, loja:loja, vezes:0, soma:0, data:c.data};
+        porProdDiv[k].vezes++; porProdDiv[k].soma += d.diferenca; porProdDiv[k].data = c.data;
+      } else {
+        r.divDigitado++; r.somaDigitado += d.diferenca;
+      }
+    });
+  });
+  var lojas = Object.keys(porLoja).map(function(k){ return porLoja[k]; })
+    .sort(function(a,b){
+      var pa = a.itens ? a.divEtiqueta/a.itens : 0, pb = b.itens ? b.divEtiqueta/b.itens : 0;
+      return pb - pa;
+    });
+  var prodsDiv = Object.keys(porProdDiv).map(function(k){ return porProdDiv[k]; })
+    .sort(function(a,b){ return b.vezes - a.vezes || Math.abs(b.soma) - Math.abs(a.soma); });
+
+  html += '<div class="cartao"><b>Divergência gôndola × caixa</b>' +
+    '<div class="suave">Só conta item com preço lido da etiqueta. Erro de digitação fica separado e não penaliza o mercado.</div>';
+  if(!conferidas){
+    html += '<div class="vazio">Nenhum cupom conferido ainda.<br>' +
+      'Ao finalizar uma compra, fotografe o cupom para começar a estatística.</div>';
+  } else {
+    html += '<table><tr><th>Mercado</th><th>Compras</th><th>Itens</th><th>Divergências</th><th>Soma</th></tr>' +
+      lojas.map(function(r){
+        var pct = r.itens ? Math.round(r.divEtiqueta / r.itens * 100) : 0;
+        return '<tr><td><b>' + esc(r.loja) + '</b>' +
+          (r.divDigitado ? '<div class="suave">digitado: ' + r.divDigitado + ' (' + moeda(r.somaDigitado) + ')</div>' : '') +
+          '</td><td>' + r.compras + '</td><td>' + r.itens + '</td>' +
+          '<td>' + r.divEtiqueta + ' (' + pct + '%)</td><td>' + moeda(r.somaEtiqueta) + '</td></tr>';
+      }).join("") + '</table>';
+    if(prodsDiv.length){
+      html += '<p style="margin:10px 0 4px"><b>Produtos que mais divergiram</b></p>' +
+        prodsDiv.map(function(r){
+          return '<div class="item"><div class="nome">' + esc(r.nome) +
+            '<div class="det">' + esc(r.loja) + ' · ' + r.vezes + (r.vezes===1?" vez":" vezes") +
+            ' · soma ' + moeda(r.soma) + ' · última em ' + esc(r.data) + '</div></div></div>';
+        }).join("");
+    }
+  }
+  html += '</div>';
+  $("conteudo").innerHTML = html;
+}
+
+/* ---------- aba Ajustes ---------- */
+function renderAjustes(){
+  var escala = S.ajustes.escalaTexto || 100;
+  $("conteudo").innerHTML =
+    '<div class="cartao"><b>Tamanho do texto</b>' +
+      '<div class="chips" style="margin-top:8px">' +
+      [[85,"Menor"],[100,"Padrão"],[115,"Grande"],[130,"Maior"]].map(function(o){
+        return '<button class="chip' + (escala===o[0]?" sel":"") +
+          '" onclick="definirEscala(' + o[0] + ')">' + o[1] + '</button>';
+      }).join("") + '</div>' +
+      '<label>Ajuste fino: <span id="escalaValor">' + escala + '%</span></label>' +
+      '<input type="range" min="85" max="140" step="5" value="' + escala + '" ' +
+        'oninput="definirEscala(Number(this.value))">' +
+      '<div class="suave">A escolha fica salva neste aparelho.</div></div>' +
+    '<div class="cartao"><b>Atualização do aplicativo</b>' +
+      '<div class="suave" style="margin:6px 0">Versão instalada: ' + VERSAO + '</div>' +
+      '<button class="primario" onclick="checarAtualizacao()">Verificar atualização</button>' +
+      '<div id="atualizacaoBox"></div></div>' +
+    '<div class="cartao"><b>Privacidade</b><div class="suave" style="margin-top:6px">' +
+      'Seus dados ficam só neste aparelho. A leitura de código de barras e de texto ' +
+      '(etiqueta e cupom) é feita no próprio celular, sem nenhuma chave de API. ' +
+      'A internet é usada só para buscar o nome do produto pelo código de barras ' +
+      '(Open Food Facts) e para verificar atualização no GitHub.</div></div>';
+}
+function definirEscala(v){
+  S.ajustes.escalaTexto = v; salvar(); aplicarEscala();
+  var el = $("escalaValor"); if(el) el.textContent = v + "%";
+}
+function checarAtualizacao(){
+  var box = $("atualizacaoBox");
+  box.innerHTML = '<div class="suave" style="margin-top:8px">Consultando o GitHub…</div>';
+  fetch("https://api.github.com/repos/josefreirebsb-prog/carrinho-certo-app/releases/latest")
+    .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function(d){
+      var tag = String(d.tag_name || "").replace(/^v/, "");
+      var url = d.html_url || "https://github.com/josefreirebsb-prog/carrinho-certo-app/releases";
+      if(tag && tag !== VERSAO){
+        box.innerHTML = '<div class="ok">Nova versão disponível: ' + esc(tag) + ' (você tem a ' + VERSAO + ').</div>' +
+          '<button class="primario" onclick="abrirUrl(\'' + esc(url) + '\')">Baixar a nova versão</button>';
+      } else {
+        box.innerHTML = '<div class="ok">Você já está na versão mais recente (' + VERSAO + ').</div>';
+      }
+    })
+    .catch(function(){
+      box.innerHTML = '<div class="aviso">Não consegui consultar agora (sem internet ou release ainda não publicada). ' +
+        'Você pode abrir a página de versões:</div>' +
+        '<button class="claro" style="width:100%" onclick="abrirUrl(\'https://github.com/josefreirebsb-prog/carrinho-certo-app/releases\')">Abrir página de versões</button>';
+    });
+}
+
+render();
+</script>
+</body>
+</html>
