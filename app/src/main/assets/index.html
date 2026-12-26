@@ -95,10 +95,10 @@
 
 <script>
 "use strict";
-/* Carrinho Certo 0.7.1 — app local, offline, dados só no aparelho (localStorage).
+/* Carrinho Certo 0.7.2 — app local, offline, dados só no aparelho (localStorage).
    Sem nenhuma chave de API. OCR e código de barras: ML Kit no aparelho (ponte Android).
    Internet só para: nome do produto (Open Food Facts) e checar atualização (GitHub). */
-var VERSAO = "0.7.1";
+var VERSAO = "0.7.2";
 var CHAVE = "carrinhoCerto.v1";
 var UNIDADES = ["un","g","kg","ml","l"];
 var PAGAMENTOS = ["Dinheiro","Pix","Crédito","Débito","Cartão Flash"];
@@ -1030,6 +1030,11 @@ function renderAjustes(){
       '<div class="suave">O padrão é o claro, branco e verde, mesmo se o celular estiver no tema escuro.</div></div>' +
     '<div class="cartao"><b>Atualização do aplicativo</b>' +
       '<div class="suave" style="margin:6px 0">Versão instalada: ' + VERSAO + '</div>' +
+    '<h3>Backup dos dados</h3>' +
+    '<div class="suave">Guarde lista, histórico e preços antes de trocar de celular ou reinstalar.</div>' +
+    '<div class="linha" style="margin-top:6px">' +
+    '<button class="claro" onclick="exportarBackup()">💾 Exportar backup</button>' +
+    '<button class="claro" onclick="abrirImportarBackup()">📥 Importar backup</button></div>' +
       '<button class="primario" onclick="checarAtualizacao()">Verificar atualização</button>' +
       '<div id="atualizacaoBox"></div></div>' +
     '<div class="cartao"><b>Privacidade</b><div class="suave" style="margin-top:6px">' +
