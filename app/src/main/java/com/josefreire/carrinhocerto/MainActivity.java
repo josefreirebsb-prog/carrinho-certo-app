@@ -35,7 +35,7 @@ import java.io.InputStream;
  *  - ocrImage(finalidade) -> window.onOcrText(finalidade, texto) / onBridgeError
  *  - shareText(texto)     -> menu de compartilhamento do Android (WhatsApp, e-mail...)
  *  - openUrl(url)         -> abre no navegador
- *  - appVersion()         -> "0.7.0"
+ *  - appVersion()         -> "0.7.1"
  *
  * Nenhuma chave de API: código de barras e OCR rodam no aparelho (ML Kit /
  * Play Services). Cancelamento e erro sempre voltam para o JS, nunca travam.
@@ -134,13 +134,8 @@ public class MainActivity extends Activity {
             camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     | Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
-            Intent gallery = new Intent(Intent.ACTION_GET_CONTENT);
-            gallery.setType("image/*");
-            gallery.addCategory(Intent.CATEGORY_OPENABLE);
-
-            Intent chooser = Intent.createChooser(gallery, "Fotografar ou escolher imagem");
-            chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{camera});
-            startActivityForResult(chooser, REQ_FOTO);
+            // Câmera direto (não abrir a galeria): fotografar etiqueta/cupom
+            startActivityForResult(camera, REQ_FOTO);
         } catch (Exception e) {
             bridgeError("Não consegui abrir a câmera/galeria neste aparelho.");
         }
@@ -251,7 +246,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String appVersion() {
-            return "0.7.0";
+            return "0.7.1";
         }
     }
 }
