@@ -1,0 +1,39 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.josefreire.carrinhocerto"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.josefreire.carrinhocerto"
+        minSdk 26
+        targetSdk 34
+        versionCode 7
+        versionName "0.7.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // FileProvider para a foto da câmera (leve, sem AppCompat)
+    implementation "androidx.core:core:1.13.1"
+    // Leitura de código de barras do Google Play Services (sem permissão de câmera)
+    implementation "com.google.android.gms:play-services-code-scanner:16.1.0"
+    // OCR (leitura de texto) no próprio aparelho, sem chave de API
+    implementation "com.google.android.gms:play-services-mlkit-text-recognition:19.0.0"
+}
