@@ -95,10 +95,10 @@
 
 <script>
 "use strict";
-/* Carrinho Certo 0.7.4 — app local, offline, dados só no aparelho (localStorage).
+/* Carrinho Certo 0.7.5 — app local, offline, dados só no aparelho (localStorage).
    Sem nenhuma chave de API. OCR e código de barras: ML Kit no aparelho (ponte Android).
    Internet só para: nome do produto (Open Food Facts) e checar atualização (GitHub). */
-var VERSAO = "0.7.4";
+var VERSAO = "0.7.5";
 var CHAVE = "carrinhoCerto.v1";
 var UNIDADES = ["un","g","kg","ml","l"];
 var PAGAMENTOS = ["Dinheiro","Pix","Crédito","Débito","Cartão alimentação/refeição"];
@@ -886,10 +886,61 @@ function renderHistorico(){
             moeda(d.precoCupom) + ' (' + (d.origem === "etiqueta" ? "etiqueta × caixa" : "digitado") + ')';
         }).join("<br>") + '</div>' : '') +
       '<div class="linha" style="gap:8px;margin-top:8px">' +
+      '<button class="claro pequeno" onclick="editarCompra(\'' + c.id + '\')">✏️ Editar / corrigir</button>' +
       '<button class="claro pequeno" onclick="compartilharCompra(\'' + c.id + '\')">↗ Compartilhar</button>' +
       '<button class="claro pequeno" onclick="exportarMMEX(\'' + c.id + '\')">Money Manager Ex</button></div>' +
       '</div>';
   }).join("");
+}
+var compraEdit = null;
+function editarCompra(id){
+  var c = S.compras.filter(function(x){ return x.id === id; })[0];
+  if(!c) return;
+  compraEdit = JSON.parse(JSON.stringify(c));
+  desenharEditarCompra();
+}
+function desenharEditarCompra(){
+  var c = compraEdit;
+  var pagamentos = PAGAMENTOS.map(function(p){
+    return '<button class="chip' + (c.pagamento === p ? " sel" : "") +
+      '" onclick="compraEdit.pagamento=\'' + p + '\';desenharEditarCompra()">' + p + '</button>';
+  }).join("");
+  var itens = c.itens.map(function(it, i){
+    return '<div class="cartao" style="margin:8px 0">' +
+      '<label>Produto</label><input value="' + esc(it.nome) + '" oninput="compraEdit.itens[' + i + '].nome=this.value">' +
+      '<div class="linha" style="margin-top:6px">' +
+      '<div style="flex:1"><label>Preço (' + rotuloPrecoUnit(it.unidade) + ')</label>' +
+      '<input inputmode="decimal" value="' + String(it.precoUnit).replace(".", ",") +
+        '" oninput="compraEdit.itens[' + i + '].precoUnit=numero(this.value);atualizarTotalEdicao()"></div>' +
+      '<div style="flex:1"><label>' + rotuloQtd(it.unidade) + ' (' + it.unidade + ')</label>' +
+      '<input inputmode="decimal" value="' + String(it.qtd).replace(".", ",") +
+        '" oninput="compraEdit.itens[' + i + '].qtd=numero(this.value);atualizarTotalEdicao()"></div>' +
+      '<button class="excluir" title="Excluir item" style="align-self:flex-end" ' +
+        'onclick="compraEdit.itens.splice(' + i + ',1);desenharEditarCompra()">🗑</button></div></div>';
+  }).join("");
+  abrirFolha(tituloFolha("Editar compra finalizada") +
+    '<div class="suave">Corrija o que for preciso depois do cupom: loja, pagamento, itens, preços e quantidades. O total recalcula sozinho.</div>' +
+    '<label>Estabelecimento</label><input value="' + esc(c.loja) + '" oninput="compraEdit.loja=this.value">' +
+    '<label>Forma de pagamento</label><div class="chips">' + pagamentos + '</div>' +
+    itens +
+    '<button class="claro" style="width:100%" onclick="compraEdit.itens.push({id:uid(),nome:\'\',unidade:\'un\',precoUnit:0,qtd:1,origem:\'digitado\'});desenharEditarCompra()">+ Adicionar item</button>' +
+    '<div class="conta" id="totalEdicao"></div>' +
+    '<button class="primario" onclick="salvarEdicaoCompra()">✓ Salvar correção</button>' +
+    '<button class="claro" style="width:100%;margin-top:8px" onclick="fecharFolha()">Voltar sem salvar</button>');
+  atualizarTotalEdicao();
+}
+function atualizarTotalEdicao(){
+  var el = $("totalEdicao");
+  if(el) el.textContent = "Novo total: " + moeda(compraEdit.itens.reduce(function(t, it){ return t + totalItem(it); }, 0));
+}
+function salvarEdicaoCompra(){
+  compraEdit.itens = compraEdit.itens.filter(function(it){ return it.nome.trim() && it.precoUnit > 0 && it.qtd > 0; });
+  if(!compraEdit.itens.length){ brinde("A compra precisa de pelo menos um item."); return; }
+  compraEdit.total = compraEdit.itens.reduce(function(t, it){ return t + totalItem(it); }, 0);
+  S.compras = S.compras.map(function(c){ return c.id === compraEdit.id ? compraEdit : c; });
+  salvar(); fecharFolha(); render();
+  brinde("Compra corrigida: " + moeda(compraEdit.total));
+  compraEdit = null;
 }
 function compartilharCompra(id){
   var c = S.compras.filter(function(x){ return x.id === id; })[0];
