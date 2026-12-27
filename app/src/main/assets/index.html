@@ -95,10 +95,10 @@
 
 <script>
 "use strict";
-/* Carrinho Certo 0.7.5 — app local, offline, dados só no aparelho (localStorage).
+/* Carrinho Certo 0.7.6 — app local, offline, dados só no aparelho (localStorage).
    Sem nenhuma chave de API. OCR e código de barras: ML Kit no aparelho (ponte Android).
    Internet só para: nome do produto (Open Food Facts) e checar atualização (GitHub). */
-var VERSAO = "0.7.5";
+var VERSAO = "0.7.6";
 var CHAVE = "carrinhoCerto.v1";
 var UNIDADES = ["un","g","kg","ml","l"];
 var PAGAMENTOS = ["Dinheiro","Pix","Crédito","Débito","Cartão alimentação/refeição"];
@@ -989,9 +989,24 @@ function exportarMMEX(id){
     'o arquivo/texto para onde você usa o MMEX. No MMEX: Arquivo → Importar → ' +
     'arquivos QIF (ou CSV), escolha a conta e a categoria Alimentação:Mercado.</p>' +
     '<div class="opcoes">' +
-    '<button onclick="fecharFolha();compartilharTexto(qifMMEX(window._mmexCompras))">QIF (recomendado)</button>' +
-    '<button onclick="fecharFolha();compartilharTexto(csvMMEX(window._mmexCompras))">CSV</button>' +
+    '<button onclick="exportarArquivoMMEX(\'qif\')">Arquivo QIF (recomendado)</button>' +
+    '<button onclick="exportarArquivoMMEX(\'csv\')">Arquivo CSV</button>' +
     '</div>');
+}
+
+function exportarArquivoMMEX(formato){
+  var compras = window._mmexCompras || [];
+  var hojeIso = new Date().toISOString().slice(0, 10);
+  var nome = "carrinho-certo-mmex-" + hojeIso + "." + formato;
+  var conteudo = formato === "qif" ? qifMMEX(compras) : csvMMEX(compras);
+  fecharFolha();
+  var p = ponte();
+  if(p && p.shareFile){
+    p.shareFile(nome, conteudo, formato === "qif" ? "application/qif" : "text/csv");
+    brinde("Arquivo " + nome + " pronto para salvar/compartilhar.");
+    return;
+  }
+  compartilharTexto(conteudo);
 }
 
 /* ---------- aba Preços + estatística de divergência ---------- */
