@@ -95,10 +95,10 @@
 
 <script>
 "use strict";
-/* Carrinho Certo 0.7.6 — app local, offline, dados só no aparelho (localStorage).
+/* Carrinho Certo 0.7.7 — app local, offline, dados só no aparelho (localStorage).
    Sem nenhuma chave de API. OCR e código de barras: ML Kit no aparelho (ponte Android).
    Internet só para: nome do produto (Open Food Facts) e checar atualização (GitHub). */
-var VERSAO = "0.7.6";
+var VERSAO = "0.7.7";
 var CHAVE = "carrinhoCerto.v1";
 var UNIDADES = ["un","g","kg","ml","l"];
 var PAGAMENTOS = ["Dinheiro","Pix","Crédito","Débito","Cartão alimentação/refeição"];
@@ -292,6 +292,7 @@ function escanearOuDigitar(){
     '<button onclick="fecharFolha();escanear()">📷 Escanear com a câmera</button>' +
     '<button onclick="abrirDigitarCodigo()">⌨️ Digitar o código de barras</button>' +
     '</div>' +
+    (novas.length ? '<button class="claro" style="width:100%;margin-bottom:8px" onclick="marcarExportadas()">Já importei essas no MMEX — só marcar como exportadas</button>' : '') +
     '<button class="claro" style="width:100%" onclick="fecharFolha()">Voltar</button>');
 }
 function abrirDigitarCodigo(){
@@ -710,6 +711,7 @@ function compartilharLista(){
     '<button onclick="fecharFolha();abrirUrl(\'mailto:?subject=\' + encodeURIComponent(\'Lista de compras\') + \'&body=\' + encodeURIComponent(textoLista()))">E-mail</button>' +
     '<button onclick="fecharFolha();compartilharTexto(textoLista())">Outros aplicativos</button>' +
     '<button onclick="copiarTexto(textoLista())">Copiar texto</button></div>' +
+    (novas.length ? '<button class="claro" style="width:100%;margin-bottom:8px" onclick="marcarExportadas()">Já importei essas no MMEX — só marcar como exportadas</button>' : '') +
     '<button class="claro" style="width:100%" onclick="fecharFolha()">Voltar</button>');
 }
 function copiarTexto(texto){
@@ -873,6 +875,7 @@ function renderHistorico(){
     return '<div class="cartao"><div class="linha"><div style="flex:1"><b>' + esc(c.loja) + '</b>' +
       '<div class="suave">' + esc(c.data) + ' · ' + c.itens.length + ' itens · ' + esc(c.pagamento) +
       (c.cupomConferido ? ' · cupom conferido' : '') +
+      (c.exportadoHash ? (c.exportadoHash === hashCompra(c) ? ' · ✓ exportado p/ MMEX' : ' · ⚠️ alterado após exportar') : '') +
       (div ? ' · <span style="color:var(--vermelho)">' + div + ' divergência(s)</span>' : '') +
       '</div></div><b>' + moeda(c.total) + '</b></div>' +
       c.itens.map(function(it){
@@ -980,22 +983,53 @@ function csvMMEX(compras){
   });
   return linhas.join("\n");
 }
-function exportarMMEX(id){
-  var compras = comprasParaExportar(id);
-  if(!compras.length){ brinde("Nenhuma compra para exportar."); return; }
-  window._mmexCompras = compras;
-  abrirFolha(tituloFolha("Exportar para o Money Manager Ex") +
-    '<p class="suave">' + compras.length + ' compra(s). Escolha o formato e compartilhe ' +
-    'o arquivo/texto para onde você usa o MMEX. No MMEX: Arquivo → Importar → ' +
-    'arquivos QIF (ou CSV), escolha a conta e a categoria Alimentação:Mercado.</p>' +
-    '<div class="opcoes">' +
-    '<button onclick="exportarArquivoMMEX(\'qif\')">Arquivo QIF (recomendado)</button>' +
-    '<button onclick="exportarArquivoMMEX(\'csv\')">Arquivo CSV</button>' +
-    '</div>');
+function hashCompra(c){
+  var base = [c.loja, c.data, c.pagamento, Number(c.total || 0).toFixed(2)].join("|") +
+    c.itens.map(function(it){
+      return [it.nome, it.unidade, it.precoUnit, it.qtd].join(":");
+    }).join(";");
+  var h = 0;
+  for(var i = 0; i < base.length; i++){ h = ((h << 5) - h + base.charCodeAt(i)) | 0; }
+  return String(h);
 }
-
-function exportarArquivoMMEX(formato){
-  var compras = window._mmexCompras || [];
+function exportarMMEX(id){
+  var todas = comprasParaExportar(id);
+  if(!todas.length){ brinde("Nenhuma compra para exportar."); return; }
+  var novas = todas.filter(function(c){ return !c.exportadoHash; });
+  var alteradas = todas.filter(function(c){ return c.exportadoHash && c.exportadoHash !== hashCompra(c); });
+  var jaExportadas = todas.length - novas.length - alteradas.length;
+  window._mmexNovas = novas;
+  window._mmexAlteradas = alteradas;
+  var avisoAlteradas = alteradas.length
+    ? '<div class="aviso">⚠️ ' + alteradas.length + ' compra(s) já exportada(s) foram alteradas depois: ' +
+      alteradas.map(function(c){ return esc(c.loja) + " (" + esc(c.data) + ", " + moeda(c.total) + ")"; }).join("; ") +
+      '.<br>O Money Manager Ex não substitui o lançamento antigo: se exportar a correção, apague o lançamento antigo lá dentro para não duplicar. Você decide:</div>'
+    : '';
+  abrirFolha(tituloFolha("Exportar para o Money Manager Ex") +
+    '<p class="suave">' + novas.length + ' compra(s) nova(s)' +
+    (jaExportadas ? ', ' + jaExportadas + ' já exportada(s) sem alteração (ficam de fora)' : '') +
+    (alteradas.length ? ', ' + alteradas.length + ' alterada(s) após exportar' : '') +
+    '. No MMEX: Arquivo → Importar → arquivos QIF (ou CSV), escolha a conta e a categoria Alimentação:Mercado.</p>' +
+    avisoAlteradas +
+    '<div class="opcoes">' +
+    (novas.length ? '<button onclick="exportarArquivoMMEX(\'qif\', false)">Arquivo QIF — só as novas (' + novas.length + ')</button>' +
+      '<button onclick="exportarArquivoMMEX(\'csv\', false)">Arquivo CSV — só as novas (' + novas.length + ')</button>' : '') +
+    (alteradas.length ? '<button onclick="exportarArquivoMMEX(\'qif\', true)">Arquivo QIF — novas + alteradas corrigidas</button>' +
+      '<button onclick="exportarArquivoMMEX(\'csv\', true)">Arquivo CSV — novas + alteradas corrigidas</button>' : '') +
+    (!novas.length && !alteradas.length ? '<div class="ok">Tudo já exportado e sem alteração. Nada novo para o MMEX.</div>' : '') +
+    '</div>' +
+    (novas.length ? '<button class="claro" style="width:100%;margin-bottom:8px" onclick="marcarExportadas()">Já importei essas no MMEX — só marcar como exportadas</button>' : '') +
+    '<button class="claro" style="width:100%" onclick="fecharFolha()">Voltar</button>');
+}
+function marcarExportadas(){
+  var hojeIso = new Date().toISOString().slice(0, 10);
+  (window._mmexNovas || []).forEach(function(c){ c.exportadoHash = hashCompra(c); c.exportadoEm = hojeIso; });
+  salvar(); fecharFolha(); render();
+  brinde("Compras marcadas como exportadas. Só voltam se forem alteradas.");
+}
+function exportarArquivoMMEX(formato, incluirAlteradas){
+  var compras = (window._mmexNovas || []).concat(incluirAlteradas ? (window._mmexAlteradas || []) : []);
+  if(!compras.length){ brinde("Nada novo para exportar."); return; }
   var hojeIso = new Date().toISOString().slice(0, 10);
   var nome = "carrinho-certo-mmex-" + hojeIso + "." + formato;
   var conteudo = formato === "qif" ? qifMMEX(compras) : csvMMEX(compras);
@@ -1003,10 +1037,12 @@ function exportarArquivoMMEX(formato){
   var p = ponte();
   if(p && p.shareFile){
     p.shareFile(nome, conteudo, formato === "qif" ? "application/qif" : "text/csv");
-    brinde("Arquivo " + nome + " pronto para salvar/compartilhar.");
-    return;
+  } else {
+    compartilharTexto(conteudo);
   }
-  compartilharTexto(conteudo);
+  compras.forEach(function(c){ c.exportadoHash = hashCompra(c); c.exportadoEm = hojeIso; });
+  salvar(); render();
+  brinde(compras.length + " compra(s) exportada(s) e marcada(s). Não entram na próxima exportação, salvo se forem alteradas.");
 }
 
 /* ---------- aba Preços + estatística de divergência ---------- */
