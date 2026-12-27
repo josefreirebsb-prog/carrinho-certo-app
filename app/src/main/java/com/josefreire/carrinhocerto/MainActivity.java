@@ -35,7 +35,7 @@ import java.io.InputStream;
  *  - ocrImage(finalidade) -> window.onOcrText(finalidade, texto) / onBridgeError
  *  - shareText(texto)     -> menu de compartilhamento do Android (WhatsApp, e-mail...)
  *  - openUrl(url)         -> abre no navegador
- *  - appVersion()         -> "0.7.2"
+ *  - appVersion()         -> "0.7.3"
  *
  * Nenhuma chave de API: código de barras e OCR rodam no aparelho (ML Kit /
  * Play Services). Cancelamento e erro sempre voltam para o JS, nunca travam.
@@ -133,6 +133,15 @@ public class MainActivity extends Activity {
             camera.putExtra(MediaStore.EXTRA_OUTPUT, photoUri);
             camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            // Permissão explícita para o app de câmera gravar a foto
+            // (sem isso alguns aparelhos retornam "foto cancelada")
+            camera.setClipData(android.content.ClipData.newRawUri("", photoUri));
+            for (android.content.pm.ResolveInfo info : getPackageManager()
+                    .queryIntentActivities(camera, android.content.pm.PackageManager.MATCH_ALL)) {
+                grantUriPermission(info.activityInfo.packageName, photoUri,
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                                | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
 
             // Câmera direto (não abrir a galeria): fotografar etiqueta/cupom
             startActivityForResult(camera, REQ_FOTO);
@@ -145,7 +154,8 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != REQ_FOTO && requestCode != REQ_GALERIA) return;
-        if (resultCode != RESULT_OK) {
+        if (resultCode != RESULT_OK
+                && !(photoFile != null && photoFile.exists() && photoFile.length() > 0)) {
             bridgeError("Foto cancelada.");
             return;
         }
@@ -246,7 +256,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String appVersion() {
-            return "0.7.2";
+            return "0.7.3";
         }
     }
 }
