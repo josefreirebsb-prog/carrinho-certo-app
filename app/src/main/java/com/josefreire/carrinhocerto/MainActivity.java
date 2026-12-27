@@ -39,7 +39,7 @@ import java.io.InputStream;
  *  - ocrImage(finalidade) -> window.onOcrText(finalidade, texto) / onBridgeError
  *  - shareText(texto)     -> menu de compartilhamento do Android (WhatsApp, e-mail...)
  *  - openUrl(url)         -> abre no navegador
- *  - appVersion()         -> "0.7.5"
+ *  - appVersion()         -> "0.7.6"
  *
  * Nenhuma chave de API: código de barras e OCR rodam no aparelho (ML Kit /
  * Play Services). Cancelamento e erro sempre voltam para o JS, nunca travam.
@@ -290,6 +290,32 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void shareFile(String fileName, String content, String mimeType) {
+            runOnUiThread(() -> {
+                try {
+                    File dir = new File(getCacheDir(), "exportar");
+                    if (!dir.exists()) dir.mkdirs();
+                    File file = new File(dir, fileName);
+                    try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+                        out.write((content == null ? "" : content)
+                                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    }
+                    Uri uri = FileProvider.getUriForFile(
+                            MainActivity.this, getPackageName() + ".fileprovider", file);
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType(mimeType == null ? "application/octet-stream" : mimeType);
+                    send.putExtra(Intent.EXTRA_STREAM, uri);
+                    send.putExtra(Intent.EXTRA_SUBJECT, fileName);
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    send.setClipData(android.content.ClipData.newRawUri("", uri));
+                    startActivity(Intent.createChooser(send, "Salvar/compartilhar " + fileName));
+                } catch (Exception e) {
+                    bridgeError("Não consegui gerar o arquivo para compartilhar.");
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void openUrl(String url) {
             runOnUiThread(() -> {
                 try {
@@ -302,7 +328,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String appVersion() {
-            return "0.7.5";
+            return "0.7.6";
         }
     }
 }
