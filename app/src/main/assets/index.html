@@ -95,13 +95,13 @@
 
 <script>
 "use strict";
-/* Carrinho Certo 0.7.2 — app local, offline, dados só no aparelho (localStorage).
+/* Carrinho Certo 0.7.3 — app local, offline, dados só no aparelho (localStorage).
    Sem nenhuma chave de API. OCR e código de barras: ML Kit no aparelho (ponte Android).
    Internet só para: nome do produto (Open Food Facts) e checar atualização (GitHub). */
-var VERSAO = "0.7.2";
+var VERSAO = "0.7.3";
 var CHAVE = "carrinhoCerto.v1";
 var UNIDADES = ["un","g","kg","ml","l"];
-var PAGAMENTOS = ["Dinheiro","Pix","Crédito","Débito","Cartão Flash"];
+var PAGAMENTOS = ["Dinheiro","Pix","Crédito","Débito","Cartão alimentação/refeição"];
 var ABAS = [
   {id:"carrinho", rotulo:"Carrinho", ico:"🛒"},
   {id:"lista",    rotulo:"Lista",    ico:"📝"},
@@ -234,6 +234,7 @@ function renderCarrinho(){
       '<div class="det">' + esc(textoConta(it)) + ' · preço ' +
       (it.origem === "etiqueta" ? "lido da etiqueta" : "digitado") + '</div></div>' +
       '<div class="valor">' + moeda(totalItem(it)) + '</div>' +
+      '<button class="excluir" title="Editar item" onclick="editarItem(\'' + it.id + '\')">✏️</button>' +
       '<button class="excluir" title="Excluir item" onclick="excluirItem(\'' + it.id + '\')">🗑</button></div>';
   }).join("") : '<div class="vazio">Carrinho vazio.<br>Escaneie o código de barras do produto para começar.</div>';
 
@@ -256,6 +257,13 @@ function renderCarrinho(){
     (S.atual.itens.length
       ? '<button class="perigo" style="width:100%" onclick="confirmarCancelar()">Cancelar esta compra</button>'
       : '');
+}
+function editarItem(id){
+  var it = S.atual.itens.filter(function(i){ return i.id === id; })[0];
+  if(!it) return;
+  abrirProduto({codigo:it.codigo || "", nome:it.nome, unidade:it.unidade,
+    precoUnit:String(it.precoUnit).replace(".", ","), qtd:String(it.qtd).replace(".", ","),
+    origem:it.origem || "digitado", editId:id});
 }
 function excluirItem(id){
   S.atual.itens = S.atual.itens.filter(function(it){ return it.id !== id; });
@@ -347,8 +355,9 @@ function buscarNomeProduto(codigo){
 var prod = null;
 function abrirProduto(base){
   prod = { codigo: base.codigo || "", nome: base.nome || "",
-    unidade: base.unidade || "un", precoUnit: "", qtd: base.unidade && base.unidade !== "un" ? "" : "1",
-    origem: "digitado" };
+    unidade: base.unidade || "un", precoUnit: base.precoUnit || "",
+    qtd: base.qtd || (base.unidade && base.unidade !== "un" ? "" : "1"),
+    origem: base.origem || "digitado", editId: base.editId || "" };
   desenharProduto();
 }
 function desenharProduto(){
@@ -356,7 +365,7 @@ function desenharProduto(){
     return '<button class="chip' + (prod.unidade===u?" sel":"") +
       '" onclick="trocarUnidade(\'' + u + '\')">' + u + '</button>';
   }).join("");
-  abrirFolha(tituloFolha("Adicionar ao carrinho") +
+  abrirFolha(tituloFolha(prod.editId ? "Editar item" : "Adicionar ao carrinho") +
     '<label>Produto</label>' +
     '<input id="pNome" data-foco value="' + esc(prod.nome) + '" placeholder="Nome do produto" ' +
       'oninput="prod.nome=this.value;desenharSugestoes()">' +
@@ -379,10 +388,12 @@ function desenharProduto(){
       '<span class="selo-unidade">' + prod.unidade + '</span></div>' +
     '<div class="conta" id="conta"></div>' +
     '<div id="compararBox"></div>' +
-    '<button class="primario" onclick="adicionarItem(true)">✓ Adicionar e escanear o próximo</button>' +
+    (prod.editId
+      ? '<button class="primario" onclick="adicionarItem(false)">✓ Salvar alterações</button>'
+      : '<button class="primario" onclick="adicionarItem(true)">✓ Adicionar e escanear o próximo</button>') +
     '<div class="linha" style="margin-top:8px">' +
       '<button class="claro" onclick="mostrarComparar()">⇄ Comparar</button>' +
-      '<button class="claro" onclick="adicionarItem(false)">Adicionar</button>' +
+      (prod.editId ? '' : '<button class="claro" onclick="adicionarItem(false)">Adicionar</button>') +
       '<button class="claro" onclick="fecharFolha()">Voltar</button>' +
     '</div>' +
     '<div class="suave" style="margin-top:6px">Comparar usa os preços que você já pagou em outros mercados, do seu histórico.</div>');
@@ -427,12 +438,18 @@ function adicionarItem(escanearProximo){
   if(!it.nome){ brinde("Digite o nome do produto."); return; }
   if(it.precoUnit <= 0){ brinde("Informe o preço."); return; }
   if(it.qtd <= 0){ brinde("Informe " + rotuloQtd(it.unidade).toLowerCase() + " em " + it.unidade + "."); return; }
-  it.id = uid(); it.codigo = prod.codigo || "";
-  S.atual.itens.push(it);
+  it.codigo = prod.codigo || "";
+  if(prod.editId){
+    it.id = prod.editId;
+    S.atual.itens = S.atual.itens.map(function(i){ return i.id === prod.editId ? it : i; });
+  } else {
+    it.id = uid();
+    S.atual.itens.push(it);
+  }
   if(prod.listaId) S.lista.forEach(function(i){ if(i.id === prod.listaId) i.feito = true; });
   if(it.codigo) S.produtos[it.codigo] = {nome: it.nome, unidade: it.unidade};
   salvar(); fecharFolha(); render();
-  brinde(it.nome + " no carrinho: " + moeda(totalItem(it)));
+  brinde(prod.editId ? it.nome + " atualizado: " + moeda(totalItem(it)) : it.nome + " no carrinho: " + moeda(totalItem(it)));
   if(escanearProximo) setTimeout(escanear, 250);
 }
 
