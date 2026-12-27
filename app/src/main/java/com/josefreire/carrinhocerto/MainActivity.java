@@ -21,6 +21,10 @@ import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanner;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult;
 
 import org.json.JSONObject;
 
@@ -35,7 +39,7 @@ import java.io.InputStream;
  *  - ocrImage(finalidade) -> window.onOcrText(finalidade, texto) / onBridgeError
  *  - shareText(texto)     -> menu de compartilhamento do Android (WhatsApp, e-mail...)
  *  - openUrl(url)         -> abre no navegador
- *  - appVersion()         -> "0.7.3"
+ *  - appVersion()         -> "0.7.4"
  *
  * Nenhuma chave de API: código de barras e OCR rodam no aparelho (ML Kit /
  * Play Services). Cancelamento e erro sempre voltam para o JS, nunca travam.
@@ -44,6 +48,7 @@ public class MainActivity extends Activity {
 
     private static final int REQ_FOTO = 1001;
     private static final int REQ_GALERIA = 1002;
+    private static final int REQ_DOC = 1003;
 
     private WebView webView;
     private String ocrPurpose = "";
@@ -123,18 +128,38 @@ public class MainActivity extends Activity {
     private void startOcr(String purpose) {
         ocrPurpose = purpose == null ? "" : purpose;
         try {
-            File dir = new File(getCacheDir(), "fotos");
+            GmsDocumentScannerOptions options = new GmsDocumentScannerOptions.Builder()
+                    .setGalleryImportAllowed(true)
+                    .setPageLimit(1)
+                    .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                    .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                    .build();
+            GmsDocumentScanner scanner = GmsDocumentScanning.getClient(options);
+            scanner.getStartScanIntent(this)
+                    .addOnSuccessListener(intentSender -> {
+                        try {
+                            startIntentSenderForResult(intentSender, REQ_DOC, null, 0, 0, 0);
+                        } catch (Exception e) {
+                            startCameraIntent();
+                        }
+                    })
+                    .addOnFailureListener(e -> startCameraIntent());
+        } catch (Exception e) {
+            startCameraIntent();
+        }
+    }
+
+    private void startCameraIntent() {
+        try {
+            File dir = new File(getExternalCacheDir(), "fotos");
             if (!dir.exists()) dir.mkdirs();
             photoFile = new File(dir, "foto_" + System.currentTimeMillis() + ".jpg");
             Uri photoUri = FileProvider.getUriForFile(
                     this, getPackageName() + ".fileprovider", photoFile);
-
             Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
             camera.putExtra(MediaStore.EXTRA_OUTPUT, photoUri);
             camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            // Permissão explícita para o app de câmera gravar a foto
-            // (sem isso alguns aparelhos retornam "foto cancelada")
             camera.setClipData(android.content.ClipData.newRawUri("", photoUri));
             for (android.content.pm.ResolveInfo info : getPackageManager()
                     .queryIntentActivities(camera, android.content.pm.PackageManager.MATCH_ALL)) {
@@ -142,17 +167,38 @@ public class MainActivity extends Activity {
                         Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                                 | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             }
-
-            // Câmera direto (não abrir a galeria): fotografar etiqueta/cupom
             startActivityForResult(camera, REQ_FOTO);
         } catch (Exception e) {
-            bridgeError("Não consegui abrir a câmera/galeria neste aparelho.");
+            bridgeError("Não consegui abrir a câmera neste aparelho. Digite o valor.");
         }
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_DOC) {
+            if (resultCode != RESULT_OK || data == null) {
+                bridgeError("Foto cancelada.");
+                return;
+            }
+            try {
+                GmsDocumentScanningResult result =
+                        GmsDocumentScanningResult.fromActivityResultIntent(data);
+                if (result == null || result.getPages() == null || result.getPages().isEmpty()) {
+                    bridgeError("Não consegui ler a foto. Tente de novo, com boa luz.");
+                    return;
+                }
+                Bitmap bitmap = decodeScaled(result.getPages().get(0).getImageUri());
+                if (bitmap == null) {
+                    bridgeError("Não consegui abrir a imagem. Tente de novo.");
+                    return;
+                }
+                runOcr(bitmap);
+            } catch (Exception e) {
+                bridgeError("Não consegui ler a imagem. Tente outra foto, com boa luz.");
+            }
+            return;
+        }
         if (requestCode != REQ_FOTO && requestCode != REQ_GALERIA) return;
         if (resultCode != RESULT_OK
                 && !(photoFile != null && photoFile.exists() && photoFile.length() > 0)) {
@@ -256,7 +302,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String appVersion() {
-            return "0.7.3";
+            return "0.7.4";
         }
     }
 }
