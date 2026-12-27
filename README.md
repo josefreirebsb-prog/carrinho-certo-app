@@ -9,7 +9,7 @@ fiscal no fechamento — apontando divergência entre a gôndola e o caixa.
 
 1. Abra a página de **Releases** deste repositório:
    <https://github.com/josefreirebsb-prog/carrinho-certo-app/releases>
-2. Baixe o arquivo **`carrinho-certo-0.7.6.apk`** da versão mais recente.
+2. Baixe o arquivo **`carrinho-certo-0.7.7.apk`** da versão mais recente.
 3. Abra o arquivo no celular Android. Quando o sistema perguntar, permita
    **instalar aplicativos de fontes desconhecidas** (é o aviso normal para
    APK instalado fora da Play Store).
@@ -77,6 +77,6 @@ instalar por cima — seus dados continuam no aparelho. Dentro do app, em
 - O APK é compilado pelo GitHub Actions
   (`.github/workflows/build-apk.yml`) a cada push na `main`: gera o
   `assembleDebug`, publica como artifact da execução e anexa na Release
-  `v0.7.6`.
+  `v0.7.7`.
 - Nenhum segredo no repositório: sem chaves de API, sem keystore, sem
   `local.properties` (veja o `.gitignore`).
