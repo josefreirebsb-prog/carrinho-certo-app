@@ -95,10 +95,10 @@
 
 <script>
 "use strict";
-/* Carrinho Certo 0.7.7 — app local, offline, dados só no aparelho (localStorage).
+/* Carrinho Certo 0.7.8 — app local, offline, dados só no aparelho (localStorage).
    Sem nenhuma chave de API. OCR e código de barras: ML Kit no aparelho (ponte Android).
    Internet só para: nome do produto (Open Food Facts) e checar atualização (GitHub). */
-var VERSAO = "0.7.7";
+var VERSAO = "0.7.8";
 var CHAVE = "carrinhoCerto.v1";
 var UNIDADES = ["un","g","kg","ml","l"];
 var PAGAMENTOS = ["Dinheiro","Pix","Crédito","Débito","Cartão alimentação/refeição"];
@@ -292,7 +292,6 @@ function escanearOuDigitar(){
     '<button onclick="fecharFolha();escanear()">📷 Escanear com a câmera</button>' +
     '<button onclick="abrirDigitarCodigo()">⌨️ Digitar o código de barras</button>' +
     '</div>' +
-    (novas.length ? '<button class="claro" style="width:100%;margin-bottom:8px" onclick="marcarExportadas()">Já importei essas no MMEX — só marcar como exportadas</button>' : '') +
     '<button class="claro" style="width:100%" onclick="fecharFolha()">Voltar</button>');
 }
 function abrirDigitarCodigo(){
@@ -711,7 +710,6 @@ function compartilharLista(){
     '<button onclick="fecharFolha();abrirUrl(\'mailto:?subject=\' + encodeURIComponent(\'Lista de compras\') + \'&body=\' + encodeURIComponent(textoLista()))">E-mail</button>' +
     '<button onclick="fecharFolha();compartilharTexto(textoLista())">Outros aplicativos</button>' +
     '<button onclick="copiarTexto(textoLista())">Copiar texto</button></div>' +
-    (novas.length ? '<button class="claro" style="width:100%;margin-bottom:8px" onclick="marcarExportadas()">Já importei essas no MMEX — só marcar como exportadas</button>' : '') +
     '<button class="claro" style="width:100%" onclick="fecharFolha()">Voltar</button>');
 }
 function copiarTexto(texto){
