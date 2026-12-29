@@ -95,10 +95,10 @@
 
 <script>
 "use strict";
-/* Carrinho Certo 0.7.8 — app local, offline, dados só no aparelho (localStorage).
+/* Carrinho Certo 0.7.9 — app local, offline, dados só no aparelho (localStorage).
    Sem nenhuma chave de API. OCR e código de barras: ML Kit no aparelho (ponte Android).
    Internet só para: nome do produto (Open Food Facts) e checar atualização (GitHub). */
-var VERSAO = "0.7.8";
+var VERSAO = "0.7.9";
 var CHAVE = "carrinhoCerto.v1";
 var UNIDADES = ["un","g","kg","ml","l"];
 var PAGAMENTOS = ["Dinheiro","Pix","Crédito","Débito","Cartão alimentação/refeição"];
@@ -762,24 +762,74 @@ function conferirCupom(texto){
   var linhas = texto.split(/\n/).map(function(l){ return l.trim(); }).filter(Boolean);
   var totalCupom = 0;
   linhas.forEach(function(l){
-    if(/total/i.test(l)){
+    if(/valor a pagar|total a pagar/i.test(l)){
       var ps = extrairPrecos(l);
       if(ps.length) totalCupom = ps[ps.length - 1];
+    } else if(/valor total/i.test(l) && !totalCupom){
+      var ps2 = extrairPrecos(l);
+      if(ps2.length) totalCupom = ps2[ps2.length - 1];
     }
   });
-  var divergencias = [], naoLocalizados = 0;
+  /* Formato DANFE NFC-e (Assaí etc.): item em duas linhas —
+     "002 7891000072950 IOG NAT NESTLE 170G" / "3,000 Un x 3,99 11,97"
+     e "Desconto no item 2 - 0,42". */
+  function num(txt){ return parseFloat(String(txt).replace(/\./g, "").replace(",", ".")) || 0; }
+  var itensCupom = [], atualCupom = null;
+  linhas.forEach(function(l){
+    var mItem = l.match(/^(\d{3})\s+(\d{3,14})\s+(.+)$/);
+    var mQtd = l.match(/^(\d+[.,]\d+)\s*(kg|un|pc|g|ml|l)\b\s*x\s*(\d+[.,]\d{2})\s+(\d+[.,]\d{2})/i);
+    var mDesc = l.match(/desconto no item\s*(\d+)\s*-?\s*(\d+[.,]\d{2})/i);
+    if(mItem){
+      atualCupom = { codigo: mItem[2], desc: mItem[3], qtd: 0, unit: 0, total: 0, desconto: 0 };
+      itensCupom.push(atualCupom);
+    } else if(mQtd && atualCupom){
+      atualCupom.qtd = num(mQtd[1]); atualCupom.unit = num(mQtd[3]); atualCupom.total = num(mQtd[4]);
+    } else if(mDesc){
+      var alvo = itensCupom[parseInt(mDesc[1], 10) - 1];
+      if(alvo) alvo.desconto = num(mDesc[2]);
+    }
+  });
+  itensCupom = itensCupom.filter(function(c){ return c.total > 0; });
+  function norm(t){ return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  var divergencias = [], naoLocalizados = 0, usados = {};
   S.atual.itens.forEach(function(it){
-    var alvo = it.nome.toLowerCase().split(/\s+/).filter(function(w){ return w.length > 2; });
-    var linhaAchada = null, precoCupom = 0;
-    for(var i = 0; i < linhas.length; i++){
-      var l = linhas[i].toLowerCase();
-      var bate = alvo.length && alvo.some(function(w){ return l.indexOf(w) >= 0; });
-      if(bate){
-        var ps = extrairPrecos(linhas[i]);
-        if(ps.length){ linhaAchada = linhas[i]; precoCupom = ps[ps.length - 1]; break; }
+    var achado = null;
+    if(it.codigo) achado = itensCupom.filter(function(c, i){ return !usados[i] && c.codigo === String(it.codigo); })[0];
+    if(!achado){
+      var palavras = norm(it.nome).split(/[^a-z0-9]+/).filter(function(w){ return w.length > 2; });
+      var melhor = 0;
+      itensCupom.forEach(function(c, i){
+        if(usados[i]) return;
+        var desc = norm(c.desc), pontos = 0;
+        palavras.forEach(function(w){
+          if(desc.indexOf(w) >= 0) pontos += 2;
+          else if(w.length > 4 && desc.indexOf(w.slice(0, 4)) >= 0) pontos += 1;
+        });
+        if(pontos > melhor){ melhor = pontos; achado = c; }
+      });
+      if(melhor < 2) achado = null;
+    }
+    if(!achado && itensCupom.length){
+      /* último recurso: preço unitário igual ao do carrinho */
+      achado = itensCupom.filter(function(c, i){
+        return !usados[i] && Math.abs(c.unit - it.preco) < 0.005;
+      })[0] || null;
+    }
+    if(!achado){
+      /* formato antigo: nome e preço na mesma linha */
+      var alvo2 = norm(it.nome).split(/\s+/).filter(function(w){ return w.length > 2; });
+      for(var i = 0; i < linhas.length; i++){
+        var l = norm(linhas[i]);
+        if(alvo2.length && alvo2.some(function(w){ return l.indexOf(w) >= 0; })){
+          var ps = extrairPrecos(linhas[i]);
+          if(ps.length){ achado = { total: ps[ps.length - 1], desconto: 0 }; break; }
+        }
       }
     }
-    if(!linhaAchada){ naoLocalizados++; return; }
+    if(!achado){ naoLocalizados++; return; }
+    var idx = itensCupom.indexOf(achado);
+    if(idx >= 0) usados[idx] = true;
+    var precoCupom = Math.round((achado.total - (achado.desconto || 0)) * 100) / 100;
     var totalIt = totalItem(it);
     if(Math.abs(precoCupom - totalIt) >= 0.01){
       divergencias.push({ nome: it.nome, origem: it.origem,
