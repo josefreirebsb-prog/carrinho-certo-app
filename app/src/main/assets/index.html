@@ -95,12 +95,12 @@
 
 <script>
 "use strict";
-/* Carrinho Certo 0.8.0 — app local, offline, dados só no aparelho (localStorage).
+/* Carrinho Certo 0.8.1 — app local, offline, dados só no aparelho (localStorage).
    Sem nenhuma chave de API. OCR e código de barras: ML Kit no aparelho (ponte Android).
    Internet só para: nome do produto (Open Food Facts) e checar atualização (GitHub). */
-var VERSAO = "0.8.0";
+var VERSAO = "0.8.1";
 var CHAVE = "carrinhoCerto.v1";
-var UNIDADES = ["un","g","kg","ml","l"];
+var UNIDADES = ["un","g","kg","ml","l","cx","dúzia","fardo"];
 var PAGAMENTOS = ["Dinheiro","Pix","Crédito","Débito","Cartão alimentação/refeição"];
 var ABAS = [
   {id:"carrinho", rotulo:"Carrinho", ico:"🛒"},
@@ -154,10 +154,13 @@ function totalItem(it){
 function rotuloPrecoUnit(unidade){
   if(unidade === "kg" || unidade === "g") return "Preço do kg (R$)";
   if(unidade === "l"  || unidade === "ml") return "Preço do litro (R$)";
+  if(unidade === "cx") return "Preço da caixa (R$)";
+  if(unidade === "dúzia") return "Preço da dúzia (R$)";
+  if(unidade === "fardo") return "Preço do fardo (R$)";
   return "Preço da unidade (R$)";
 }
 function rotuloQtd(unidade){
-  return {un:"Quantidade", g:"Peso", kg:"Peso", ml:"Volume", l:"Volume"}[unidade] || "Quantidade";
+  return {un:"Quantidade", g:"Peso", kg:"Peso", ml:"Volume", l:"Volume", cx:"Quantidade de caixas", "dúzia":"Quantidade de dúzias", fardo:"Quantidade de fardos"}[unidade] || "Quantidade";
 }
 function textoConta(it){
   var p = moeda(it.precoUnit), q = String(it.qtd).replace(".",",");
@@ -165,6 +168,9 @@ function textoConta(it){
   if(it.unidade === "ml") return p + "/l × " + q + " ml = " + moeda(totalItem(it));
   if(it.unidade === "kg") return p + "/kg × " + q + " kg = " + moeda(totalItem(it));
   if(it.unidade === "l")  return p + "/l × " + q + " l = " + moeda(totalItem(it));
+  if(it.unidade === "cx") return p + "/cx × " + q + " cx = " + moeda(totalItem(it));
+  if(it.unidade === "dúzia") return p + "/dúzia × " + q + " dúzia(s) = " + moeda(totalItem(it));
+  if(it.unidade === "fardo") return p + "/fardo × " + q + " fardo(s) = " + moeda(totalItem(it));
   return p + " × " + q + " un = " + moeda(totalItem(it));
 }
 function totalCarrinho(){
@@ -356,7 +362,7 @@ var prod = null;
 function abrirProduto(base){
   prod = { codigo: base.codigo || "", nome: base.nome || "",
     unidade: base.unidade || "un", precoUnit: base.precoUnit || "",
-    qtd: base.qtd || (base.unidade && base.unidade !== "un" ? "" : "1"),
+    qtd: base.qtd || (base.unidade && ["g","kg","ml","l"].indexOf(base.unidade) >= 0 ? "" : "1"),
     origem: base.origem || "digitado", editId: base.editId || "" };
   desenharProduto();
 }
@@ -428,7 +434,8 @@ function atualizarConta(){
     ? textoConta(it)
     : "Informe o preço e " + (prod.unidade==="un" ? "a quantidade" :
         prod.unidade==="g"||prod.unidade==="kg" ? "o peso em " + prod.unidade :
-        "o volume em " + prod.unidade) + " para ver a conta.";
+        prod.unidade==="ml"||prod.unidade==="l" ? "o volume em " + prod.unidade :
+        "a quantidade em " + prod.unidade) + " para ver a conta.";
   var o = $("origemPreco");
   if(o) o.textContent = "Origem do preço: " +
     (prod.origem === "etiqueta" ? "lido da etiqueta" : "digitado");
