@@ -47,21 +47,21 @@ jobs:
         run: gradle :app:assembleDebug --stacktrace
 
       - name: Renomear APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk carrinho-certo-0.8.1.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk carrinho-certo-0.8.2.apk
 
       - name: Publicar APK como artifact da execução
         uses: actions/upload-artifact@v4
         with:
           name: carrinho-certo-apk
-          path: carrinho-certo-0.8.1.apk
+          path: carrinho-certo-0.8.2.apk
 
-      - name: Publicar/atualizar a Release v0.8.1 com o APK
+      - name: Publicar/atualizar a Release v0.8.2 com o APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.8.1
-          name: Carrinho Certo v0.8.1
+          tag_name: v0.8.2
+          name: Carrinho Certo v0.8.2
           body: |
             APK do Carrinho Certo para testar no Android.
-            Baixe o arquivo **carrinho-certo-0.8.1.apk** abaixo, abra no celular
+            Baixe o arquivo **carrinho-certo-0.8.2.apk** abaixo, abra no celular
             e permita instalar de fontes desconhecidas quando o Android perguntar.
-          files: carrinho-certo-0.8.1.apk
+          files: carrinho-certo-0.8.2.apk
