@@ -95,10 +95,10 @@
 
 <script>
 "use strict";
-/* Carrinho Certo 0.8.1 — app local, offline, dados só no aparelho (localStorage).
+/* Carrinho Certo 0.8.2 — app local, offline, dados só no aparelho (localStorage).
    Sem nenhuma chave de API. OCR e código de barras: ML Kit no aparelho (ponte Android).
    Internet só para: nome do produto (Open Food Facts) e checar atualização (GitHub). */
-var VERSAO = "0.8.1";
+var VERSAO = "0.8.2";
 var CHAVE = "carrinhoCerto.v1";
 var UNIDADES = ["un","g","kg","ml","l","cx","dúzia","fardo"];
 var PAGAMENTOS = ["Dinheiro","Pix","Crédito","Débito","Cartão alimentação/refeição"];
@@ -293,28 +293,28 @@ function escanear(){
   abrirDigitarCodigo();
 }
 function escanearOuDigitar(){
-  abrirFolha(tituloFolha("Escanear ou digitar código de barras") +
+  abrirFolha(tituloFolha("Escanear ou digitar código") +
     '<div class="opcoes">' +
     '<button onclick="fecharFolha();escanear()">📷 Escanear com a câmera</button>' +
-    '<button onclick="abrirDigitarCodigo()">⌨️ Digitar o código de barras</button>' +
+    '<button onclick="abrirDigitarCodigo()">⌨️ Digitar código (EAN ou interno)</button>' +
     '</div>' +
     '<button class="claro" style="width:100%" onclick="fecharFolha()">Voltar</button>');
 }
 function abrirDigitarCodigo(){
-  abrirFolha(tituloFolha("Digitar código de barras") +
-    '<label>Código de barras (só números)</label>' +
-    '<input id="codigoDigitado" data-foco inputmode="numeric" placeholder="Ex.: 7891000100103" ' +
+  abrirFolha(tituloFolha("Digitar código") +
+    '<label>Código EAN ou código interno do estabelecimento</label>' +
+    '<input id="codigoDigitado" data-foco placeholder="Ex.: 7891000100103 ou 038031" ' +
       'onkeydown="if(event.key===\'Enter\')confirmarCodigoDigitado()">' +
-    '<div class="suave" style="margin-top:6px">O código fica embaixo das barrinhas na embalagem. ' +
-    'Se o produto já foi comprado, o nome vem preenchido.</div>' +
+    '<div class="suave" style="margin-top:6px">Vale o código de barras da embalagem ou o código interno da loja/pedido. ' +
+    'Se o produto já foi comprado com esse código, o nome vem preenchido.</div>' +
     '<div class="linha" style="margin-top:8px">' +
     '<button class="claro" onclick="escanearOuDigitar()">Voltar</button>' +
     '<button class="claro" style="background:var(--verde);color:#fff" ' +
       'onclick="confirmarCodigoDigitado()">Buscar produto</button></div>');
 }
 function confirmarCodigoDigitado(){
-  var codigo = ($("codigoDigitado").value || "").replace(/\D/g, "");
-  if(codigo.length < 6){ brinde("Digite o código completo, só números."); return; }
+  var codigo = ($("codigoDigitado").value || "").trim().toUpperCase().replace(/[^A-Z0-9\-./]/g, "");
+  if(codigo.length < 3){ brinde("Digite o código completo (EAN ou interno)."); return; }
   fecharFolha();
   window.onBarcode(codigo);
 }
@@ -376,9 +376,9 @@ function desenharProduto(){
     '<input id="pNome" data-foco value="' + esc(prod.nome) + '" placeholder="Nome do produto" ' +
       'oninput="prod.nome=this.value;desenharSugestoes()">' +
     '<div id="sugestoes"></div>' +
-    '<label>Código de barras (opcional)</label>' +
-    '<div class="linha"><input id="pCodigo" inputmode="numeric" style="flex:1" value="' + esc(prod.codigo) +
-      '" placeholder="Digite ou escaneie o código" oninput="prod.codigo=this.value.replace(/\\D/g,\'\')">' +
+    '<label>Código EAN ou interno (opcional)</label>' +
+    '<div class="linha"><input id="pCodigo" style="flex:1" value="' + esc(prod.codigo) +
+      '" placeholder="EAN ou código interno da loja" oninput="prod.codigo=this.value.toUpperCase().replace(/[^A-Z0-9\\-./]/g,\'\')">' +
     '<button class="claro" style="flex:0 0 auto" onclick="escanearParaProduto()">📷 Escanear</button></div>' +
     '<label>Unidade de medida</label><div class="chips">' + chips + '</div>' +
     '<label id="rotPreco">' + rotuloPrecoUnit(prod.unidade) + '</label>' +
@@ -769,7 +769,7 @@ function conferirCupom(texto){
   var linhas = texto.split(/\n/).map(function(l){ return l.trim(); }).filter(Boolean);
   var totalCupom = 0;
   linhas.forEach(function(l){
-    if(/valor a pagar|total a pagar/i.test(l)){
+    if(/valor a pagar|total a pagar|^total\s*:/i.test(l) || /\btotal\s*:\s*[\d.,]+\s*$/i.test(l)){
       var ps = extrairPrecos(l);
       if(ps.length) totalCupom = ps[ps.length - 1];
     } else if(/valor total/i.test(l) && !totalCupom){
@@ -786,6 +786,13 @@ function conferirCupom(texto){
     var mItem = l.match(/^(\d{3})\s+(\d{3,14})\s+(.+)$/);
     var mQtd = l.match(/^(\d+[.,]\d+)\s*(kg|un|pc|g|ml|l)\b\s*x\s*(\d+[.,]\d{2})\s+(\d+[.,]\d{2})/i);
     var mDesc = l.match(/desconto no item\s*(\d+)\s*-?\s*(\d+[.,]\d{2})/i);
+    var mPedido = l.match(/^\d+\s+([A-Za-z0-9\-./]+)\s*-\s*(.+?)\s+(SC|UN|CX|PC|KG|DZ|FD)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s+(\d+[.,]\d{2})$/i);
+    if(mPedido && !mItem){
+      itensCupom.push({ codigo: mPedido[1], desc: mPedido[2], qtd: num(mPedido[4]),
+        unit: num(mPedido[5]), total: num(mPedido[6]), desconto: 0 });
+      atualCupom = itensCupom[itensCupom.length - 1];
+      return;
+    }
     if(mItem){
       atualCupom = { codigo: mItem[2], desc: mItem[3], qtd: 0, unit: 0, total: 0, desconto: 0 };
       itensCupom.push(atualCupom);
@@ -845,6 +852,9 @@ function conferirCupom(texto){
     }
   });
 
+  /* Pedido com imposto/despesa: item difere, mas o TOTAL pago bate com o carrinho. */
+  if(divergencias.length && totalCupom && Math.abs(totalCupom - totalCarrinho()) < 0.01)
+    divergencias = [];
   divergenciasPendentes = divergencias;
   var tot = totalCarrinho(), html = "";
   if(!linhas.length || (!totalCupom && naoLocalizados === S.atual.itens.length)){
