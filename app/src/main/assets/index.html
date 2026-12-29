@@ -95,10 +95,10 @@
 
 <script>
 "use strict";
-/* Carrinho Certo 0.7.9 — app local, offline, dados só no aparelho (localStorage).
+/* Carrinho Certo 0.8.0 — app local, offline, dados só no aparelho (localStorage).
    Sem nenhuma chave de API. OCR e código de barras: ML Kit no aparelho (ponte Android).
    Internet só para: nome do produto (Open Food Facts) e checar atualização (GitHub). */
-var VERSAO = "0.7.9";
+var VERSAO = "0.8.0";
 var CHAVE = "carrinhoCerto.v1";
 var UNIDADES = ["un","g","kg","ml","l"];
 var PAGAMENTOS = ["Dinheiro","Pix","Crédito","Débito","Cartão alimentação/refeição"];
@@ -812,7 +812,7 @@ function conferirCupom(texto){
     if(!achado && itensCupom.length){
       /* último recurso: preço unitário igual ao do carrinho */
       achado = itensCupom.filter(function(c, i){
-        return !usados[i] && Math.abs(c.unit - it.preco) < 0.005;
+        return !usados[i] && Math.abs(c.unit - (it.precoUnit||it.preco)) < 0.005;
       })[0] || null;
     }
     if(!achado){
@@ -1219,6 +1219,35 @@ function definirTema(t){
 function definirEscala(v){
   S.ajustes.escalaTexto = v; salvar(); aplicarEscala();
   var el = $("escalaValor"); if(el) el.textContent = v + "%";
+}
+function exportarBackup(){
+  var texto = "CARRINHO-CERTO-BACKUP\n" + JSON.stringify(S);
+  var nome = "carrinho-certo-backup-" + new Date().toISOString().slice(0,10) + ".txt";
+  var p = ponte();
+  if(p && p.shareFile){ p.shareFile(nome, texto, "text/plain"); brinde("Backup pronto: escolha onde guardar o arquivo."); return; }
+  if(navigator.share){ navigator.share({title:nome, text:texto}).catch(function(){}); return; }
+  if(navigator.clipboard) navigator.clipboard.writeText(texto).then(function(){ brinde("Backup copiado. Cole num arquivo ou mensagem para guardar."); });
+}
+function abrirImportarBackup(){
+  abrirFolha(tituloFolha("Importar backup") +
+    '<p class="suave">Abra o arquivo de backup, copie todo o conteúdo e cole aqui. ' +
+    'Isso substitui lista, histórico e preços atuais pelos do backup.</p>' +
+    '<textarea id="textoBackup" data-foco rows="6" placeholder="CARRINHO-CERTO-BACKUP..."></textarea>' +
+    '<div class="linha" style="margin-top:8px">' +
+    '<button class="claro" onclick="fecharFolha()">Cancelar</button>' +
+    '<button class="claro" style="background:var(--verde);color:#fff" onclick="confirmarImportarBackup()">Importar e substituir</button></div>');
+}
+function confirmarImportarBackup(){
+  var texto = ($("textoBackup").value || "").trim();
+  var ini = texto.indexOf("{");
+  if(texto.indexOf("CARRINHO-CERTO-BACKUP") < 0 || ini < 0){ brinde("Esse texto não parece um backup do Carrinho Certo."); return; }
+  try {
+    var dados = JSON.parse(texto.slice(ini));
+    if(!dados || !Array.isArray(dados.lista) || !Array.isArray(dados.compras)) throw new Error("formato");
+    S = Object.assign(estadoPadrao(), dados);
+    salvar(); fecharFolha(); aba = "carrinho"; render();
+    brinde("Backup importado: lista, histórico e preços restaurados.");
+  } catch(e){ brinde("Não consegui ler esse backup. Confira se copiou o conteúdo inteiro."); }
 }
 function checarAtualizacao(){
   var box = $("atualizacaoBox");
